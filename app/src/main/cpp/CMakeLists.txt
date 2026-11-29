@@ -17,4 +17,5 @@ target_compile_features(kix_jni PRIVATE cxx_std_17)
 target_compile_options(kix_jni PRIVATE -Wall -Wextra -Wpedantic -Wno-unused-parameter)
 
 find_library(android-log log)
-target_link_libraries(kix_jni PRIVATE ${android-log})
+find_library(android-dl dl)
+target_link_libraries(kix_jni PRIVATE ${android-log} ${android-dl})
