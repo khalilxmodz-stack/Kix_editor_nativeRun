@@ -170,6 +170,37 @@ public class MainActivity extends Activity {
         editor.requestFocus();
     }
 
+    private void applyAutomaticIndent(CharSequence text, int start, int before, int count) {
+        if (before != 0 || count != 1 || start < 0 || start >= text.length() || text.charAt(start) != '\n') return;
+        int lineStart = start - 1;
+        while (lineStart >= 0 && text.charAt(lineStart) != '\n') lineStart--;
+        lineStart++;
+        int indentEnd = lineStart;
+        while (indentEnd < start && (text.charAt(indentEnd) == ' ' || text.charAt(indentEnd) == '\t')) indentEnd++;
+        if (indentEnd == lineStart) return;
+        String indent = text.subSequence(lineStart, indentEnd).toString();
+        Editable editable = editor.getText();
+        int cursor = editor.getSelectionStart();
+        applyingAutoIndent = true;
+        editable.insert(start + 1, indent);
+        if (cursor >= start + 1) editor.setSelection(cursor + indent.length());
+        applyingAutoIndent = false;
+    }
+
+    private void showAbout() {
+        new AlertDialog.Builder(this)
+                .setTitle("About KIX Editor")
+                .setMessage("KIX Editor — Native development environment for the KIX language.\n\nMade by khalilxmodz™ / ai assistant")
+                .setPositiveButton("Open GitHub repository", (dialog, which) -> {
+                    try {
+                        startActivity(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://github.com/khalilxmodz-stack/Kix_editor_nativeRun")));
+                    } catch (Exception ignored) {
+                        Toast.makeText(this, "Unable to open GitHub.", Toast.LENGTH_SHORT).show();
+                    }
+                })
+                .setNegativeButton("Close", null)
+                .show();
+    }
     private void colorMatches(Editable e, String regex, int color, int flags) {
         Matcher m = Pattern.compile(regex, flags).matcher(e);
         while (m.find()) e.setSpan(new ForegroundColorSpan(color), m.start(), m.end(),
