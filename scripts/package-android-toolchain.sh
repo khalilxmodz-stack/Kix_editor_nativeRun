@@ -104,6 +104,26 @@ for name, package in sorted(selected.items()):
     subprocess.run(["dpkg-deb", "-x", str(destination), str(stage_dir)], check=True)
 
 prefix = stage_dir / "data/data/com.termux/files/usr"
+
+# Termux Clang's Android ARMv7 driver requests these static runtime archives.
+# They are shipped by the pinned Android NDK under Clang's resource directory,
+# not inside the standalone NDK sysroot copied above.
+ndk_clang_runtime_root = Path(ndk_root) / "toolchains/llvm/prebuilt/linux-x86_64/lib/clang"
+unwind_candidates = sorted(ndk_clang_runtime_root.glob("*/lib/linux/arm/libunwind.a"))
+atomic_candidates = sorted(ndk_clang_runtime_root.glob("*/lib/linux/arm/libatomic.a"))
+if not unwind_candidates:
+    raise SystemExit("Android NDK ARMv7 Clang runtime is missing libunwind.a")
+if not atomic_candidates:
+    raise SystemExit("Android NDK ARMv7 Clang runtime is missing libatomic.a")
+(prefix / "lib").mkdir(parents=True, exist_ok=True)
+shutil.copy2(unwind_candidates[-1], prefix / "lib/libunwind.a")
+shutil.copy2(atomic_candidates[-1], prefix / "lib/libatomic.a")
+for runtime_archive in ("libunwind.a", "libatomic.a"):
+    archive_path = prefix / "lib" / runtime_archive
+    if not archive_path.is_file() or archive_path.stat().st_size == 0:
+        raise SystemExit(f"Failed to stage Android ARMv7 runtime archive: {runtime_archive}")
+    print(f"Staged Android ARMv7 runtime: {archive_path} ({archive_path.stat().st_size} bytes)")
+
 if not (prefix / "bin/clang").is_file():
     raise SystemExit("Termux ARMv7 clang executable was not installed")
 if not (prefix / "bin/ld.lld").is_file():
@@ -231,6 +251,12 @@ info_path.write_text(
     "apk_native_tools=libkix_clang.so,libkix_clang_bin.so,libkix_lld_bin.so,libkix_lld_elf.so\n",
     encoding="utf-8",
 )
+with zipfile.ZipFile(asset_path, "r") as archive:
+    names = set(archive.namelist())
+    for required_runtime in ("usr/lib/libunwind.a", "usr/lib/libatomic.a"):
+        if required_runtime not in names:
+            raise SystemExit(f"Packaged Android toolchain is missing {required_runtime}")
+print("Verified ARMv7 libunwind.a and libatomic.a in the Android toolchain asset.")
 print(f"Created Android toolchain asset: {asset_path} ({asset_path.stat().st_size} bytes)")
 PY
 
