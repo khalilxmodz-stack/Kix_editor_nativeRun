@@ -71,6 +71,15 @@ jobs:
           grep -F 'android:process=":runner"' app/src/main/AndroidManifest.xml
           grep -F 'setFocusable(false)' app/src/main/java/dev/kix/editor/MainActivity.java
           grep -F 'RUNNER_TIMEOUT_MS = 10000' app/src/main/java/dev/kix/editor/MainActivity.java
+          grep -F 'SplashActivity' app/src/main/AndroidManifest.xml
+          grep -F 'android:name=".SplashActivity"' app/src/main/AndroidManifest.xml
+          grep -F 'collectEditorSymbols' app/src/main/java/dev/kix/editor/MainActivity.java
+          grep -F 'Your symbol' app/src/main/java/dev/kix/editor/MainActivity.java
+          grep -F 'android:icon="@drawable/kix_launcher"' app/src/main/AndroidManifest.xml
+          test -s app/src/main/res/drawable/kix_launcher.xml
+          test -s app/src/main/java/dev/kix/editor/SplashActivity.java
+          test -s logo.svg
+          grep -F 'symbol' README.md
 
       - name: Upload ARMv7 binaries, LLVM toolchain, and APK
         uses: actions/upload-artifact@v4
