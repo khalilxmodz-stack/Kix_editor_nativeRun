@@ -43,6 +43,7 @@ public class MainActivity extends Activity {
 
     private String clangResourceVersion;
     private EditText editor, stdin;
+    private Button runButton;
     private TextView fileLabel, status;
     private final String sample =
         "extern fn puts(str text) -> i32;\n\n" +
@@ -87,7 +88,7 @@ public class MainActivity extends Activity {
         fileLabel = text("main.kx  •  Local project", 12, Color.LTGRAY);
         root.addView(fileLabel);
         LinearLayout actions = row();
-        button("Run ▶", actions, this::runKix);
+        runButton = button("Run ▶", actions, this::runKix);
         button("Save", actions, this::saveFile);
         button("Open", actions, this::openFile);
         button("Keyboard", actions, this::showKeyboard);
@@ -320,6 +321,8 @@ public class MainActivity extends Activity {
     }
 
     private void runKix() {
+        if (runButton != null && !runButton.isEnabled()) return;
+        if (runButton != null) runButton.setEnabled(false);
         final String source = editor.getText().toString();
         final String inputText = stdin.getText().toString();
         new Thread(() -> {
@@ -427,6 +430,7 @@ public class MainActivity extends Activity {
     private void showRunResult(String message, String state) {
         runOnUiThread(() -> {
             status.setText(state);
+            if (runButton != null) runButton.setEnabled(true);
             OutputActivity.update(message, state);
         });
     }
