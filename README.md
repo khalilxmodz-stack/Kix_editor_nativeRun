@@ -17,6 +17,10 @@
 - Live syntax highlighting for KIX keywords, types, functions, strings, numbers, operators, and comments.
 - Context-aware autocomplete for language keywords and built-ins, plus symbols declared in the current source file (functions, structs, enums, variables, and typed parameters).
 - Autocomplete popup is non-focusable and configured not to request the soft keyboard, so suggestions should not dismiss the keyboard while typing.
+- Automatic indentation: pressing Enter copies the leading spaces/tabs from the previous line, preserving the current indentation depth.
+- Long source lines remain on one line and scroll horizontally; the editor does not soft-wrap them.
+- Searchable `basicKIX` quick reference for the editor's language keywords, types, and built-in functions.
+- About dialog linking to this GitHub repository and crediting `Made by khalilxmodz™ / ai assistant`.
 - Save and open `main.kx` in app-private storage.
 - Dedicated STDIN input field and output panel.
 - Run integration that invokes a native KIX compiler when installed at the app's private `files/bin/kx` path, captures compiler/runtime output, and applies execution time limits.
@@ -92,3 +96,12 @@ gradle --no-daemon assembleDebug
 ```
 
 The APK is uploaded as part of the `KIX-Android-ARMv7-and-Editor` artifact.
+
+
+## basicKIX language reference
+
+The in-app `basicKIX` page is a searchable reference for the language words and built-ins currently exposed by the editor's KIX completion vocabulary. It groups control-flow words, declarations, types, literals, I/O, strings, memory, files, conversion, math, and process helpers, with a short description for each. Search by a word such as `if`, `i32`, `ptr`, or `puts` to quickly recall its purpose.
+
+## Editor indentation and long lines
+
+When Enter inserts a new line, the editor copies the leading spaces or tabs from the preceding line. The rule is based on the actual indentation width, not a fixed three-space setting. Long lines are kept intact and can be viewed by horizontal scrolling instead of automatic soft-wrapping.
