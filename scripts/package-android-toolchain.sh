@@ -21,7 +21,7 @@ if [[ ! -d "$NDK_ROOT/toolchains/llvm/prebuilt/linux-x86_64/sysroot" ]]; then
   exit 1
 fi
 
-python3 - "$INDEX_FILE" "$BUILD_DIR/debs" "$STAGE_DIR" "$REPO" "$NDK_ROOT" "$ASSET_FILE" <<'PY'
+python3 - "$INDEX_FILE" "$BUILD_DIR/debs" "$STAGE_DIR" "$REPO" "$NDK_ROOT" "$ASSET_FILE" "$ROOT_DIR/scripts/kix_clang_wrapper.c" "$ROOT_DIR/scripts/kix_lld_wrapper.c" <<'PY'
 import lzma
 import os
 import re
@@ -31,7 +31,7 @@ import sys
 import zipfile
 from pathlib import Path
 
-index_path, deb_dir, stage_dir, repo, ndk_root, asset_path = sys.argv[1:]
+index_path, deb_dir, stage_dir, repo, ndk_root, asset_path, clang_wrapper_source, lld_wrapper_source = sys.argv[1:]
 deb_dir = Path(deb_dir)
 stage_dir = Path(stage_dir)
 asset_path = Path(asset_path)
@@ -108,7 +108,7 @@ if not (prefix / "bin/clang").is_file():
     raise SystemExit("Termux ARMv7 clang executable was not installed")
 if not (prefix / "bin/ld.lld").is_file():
     raise SystemExit("Termux ARMv7 LLD executable was not installed")
-resource_dirs = sorted((prefix / "lib/clang").glob("*/include/stddef.h"))
+resource_dirs = sorted({item.resolve() for item in (prefix / "lib/clang").glob("*/include/stddef.h")})
 if not resource_dirs:
     raise SystemExit("Clang resource headers were not installed")
 resource_version = resource_dirs[-1].parent.parent.name
@@ -155,7 +155,7 @@ subprocess.run([
     "--target=armv7a-linux-androideabi23",
     f"--sysroot={ndk_sysroot}",
     "-march=armv7-a", "-mfloat-abi=softfp", "-fPIE", "-pie", "-O2",
-    str(Path(__file__).resolve().parents[1] / "scripts/kix_clang_wrapper.c"),
+    str(Path(clang_wrapper_source)),
     "-o", str(wrapper_output),
 ], check=True)
 print(f"Created APK-native Clang launcher: {wrapper_output}")
@@ -166,7 +166,7 @@ subprocess.run([
     "--target=armv7a-linux-androideabi23",
     f"--sysroot={ndk_sysroot}",
     "-march=armv7-a", "-mfloat-abi=softfp", "-fPIE", "-pie", "-O2",
-    str(Path(__file__).resolve().parents[1] / "scripts/kix_lld_wrapper.c"),
+    str(Path(lld_wrapper_source)),
     "-o", str(lld_wrapper_output),
 ], check=True)
 print(f"Created APK-native LLD launcher: {lld_wrapper_output}")
