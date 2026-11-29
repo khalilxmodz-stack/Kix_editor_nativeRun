@@ -113,7 +113,7 @@ for binary in \
   file "$binary"
 done
 readelf -h "$OUTPUT/armv7/kix-smoke-android-armv7.so" | grep -q "Type:.*DYN"
-readelf -Ws "$OUTPUT/armv7/kix-smoke-android-armv7.so" | grep -Eq "GLOBAL.*FUNC.*main"
+readelf --dyn-syms "$OUTPUT/armv7/kix-smoke-android-armv7.so" | grep -Eq "GLOBAL.*FUNC.*main"
 
 cat > "$OUTPUT/BUILD_INFO.txt" <<INFO
 KIX compiler: v0.48.2
