@@ -122,9 +122,9 @@ lld_source = prefix / "bin/ld.lld"
 if not clang_source.is_file() or not lld_source.is_file():
     raise SystemExit("Termux ARMv7 Clang or LLD executable is missing")
 shutil.copyfile(clang_source.resolve(), jni_libs / "libkix_clang_bin.so")
-shutil.copyfile(lld_source.resolve(), jni_libs / "libkix_lld_bin.so")
+shutil.copyfile(lld_source.resolve(), jni_libs / "libkix_lld_elf.so")
 os.chmod(jni_libs / "libkix_clang_bin.so", 0o755)
-os.chmod(jni_libs / "libkix_lld_bin.so", 0o755)
+os.chmod(jni_libs / "libkix_lld_elf.so", 0o755)
 
 ndk_bin = Path(ndk_root) / "toolchains/llvm/prebuilt/linux-x86_64/bin"
 ndk_sysroot = Path(ndk_root) / "toolchains/llvm/prebuilt/linux-x86_64/sysroot"
@@ -138,6 +138,17 @@ subprocess.run([
     "-o", str(wrapper_output),
 ], check=True)
 print(f"Created APK-native Clang launcher: {wrapper_output}")
+
+lld_wrapper_output = jni_libs / "libkix_lld_bin.so"
+subprocess.run([
+    str(ndk_bin / "clang"),
+    "--target=armv7a-linux-androideabi23",
+    f"--sysroot={ndk_sysroot}",
+    "-march=armv7-a", "-mfloat-abi=softfp", "-fPIE", "-pie", "-O2",
+    str(Path(__file__).resolve().parents[1] / "scripts/kix_lld_wrapper.c"),
+    "-o", str(lld_wrapper_output),
+], check=True)
+print(f"Created APK-native LLD launcher: {lld_wrapper_output}")
 
 # Bundle only the Android ARMv7 API 23 sysroot files required by the in-app linker.
 source_usr = ndk_sysroot / "usr"
@@ -186,7 +197,7 @@ info_path.write_text(
     f"clang_resource_version={resource_version}\n"
     "target=armv7a-linux-androideabi23\n"
     "float_abi=softfp\n"
-    "apk_native_tools=libkix_clang.so,libkix_clang_bin.so,libkix_lld_bin.so\n",
+    "apk_native_tools=libkix_clang.so,libkix_clang_bin.so,libkix_lld_bin.so,libkix_lld_elf.so\n",
     encoding="utf-8",
 )
 print(f"Created Android toolchain asset: {asset_path} ({asset_path.stat().st_size} bytes)")
