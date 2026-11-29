@@ -9,6 +9,7 @@
 #include <exception>
 #include <sstream>
 #include <string>
+#include <vector>
 
 #include "kx_compiler_api.hpp"
 
@@ -26,6 +27,31 @@ std::string fromJava(JNIEnv* env, jstring value) {
 jstring toJava(JNIEnv* env, const std::string& value) {
     return env->NewStringUTF(value.c_str());
 }
+
+class ScopedEnvironment {
+    struct SavedValue {
+        std::string name;
+        bool existed;
+        std::string value;
+    };
+    std::vector<SavedValue> saved_;
+
+public:
+    void set(const std::string& name, const std::string& value) {
+        const char* previous = std::getenv(name.c_str());
+        saved_.push_back({name, previous != nullptr, previous ? previous : ""});
+        if (setenv(name.c_str(), value.c_str(), 1) != 0) {
+            throw std::runtime_error("Unable to set environment variable " + name);
+        }
+    }
+
+    ~ScopedEnvironment() {
+        for (auto it = saved_.rbegin(); it != saved_.rend(); ++it) {
+            if (it->existed) setenv(it->name.c_str(), it->value.c_str(), 1);
+            else unsetenv(it->name.c_str());
+        }
+    }
+};
 
 } // namespace
 
@@ -61,11 +87,12 @@ Java_dev_kix_editor_MainActivity_nativeBuild(
                 libraryPath + (oldLibraryPath && *oldLibraryPath ? ":" + std::string(oldLibraryPath) : "");
         const std::string mergedPath =
                 nativeLibraryDir + (oldPath && *oldPath ? ":" + std::string(oldPath) : "");
-        setenv("LD_LIBRARY_PATH", mergedLibraryPath.c_str(), 1);
-        setenv("PATH", mergedPath.c_str(), 1);
-        setenv("KIX_TOOLCHAIN_ROOT", toolchainRoot.c_str(), 1);
-        setenv("KIX_NATIVE_LIB_DIR", nativeLibraryDir.c_str(), 1);
-        setenv("KIX_CLANG_RESOURCE_VERSION", resourceVersion.c_str(), 1);
+        ScopedEnvironment environment;
+        environment.set("LD_LIBRARY_PATH", mergedLibraryPath);
+        environment.set("PATH", mergedPath);
+        environment.set("KIX_TOOLCHAIN_ROOT", toolchainRoot);
+        environment.set("KIX_NATIVE_LIB_DIR", nativeLibraryDir);
+        environment.set("KIX_CLANG_RESOURCE_VERSION", resourceVersion);
 
         kx::BuildRequest request;
         request.sourcePath = sourcePath;
@@ -157,6 +184,7 @@ Java_dev_kix_editor_MainActivity_nativeRun(
         return toJava(env, std::string("ERROR\nCannot prepare program I/O: ") + std::strerror(errno));
     }
 
+    fflush(nullptr);
     if (dup2(input, STDIN_FILENO) < 0 ||
         dup2(output, STDOUT_FILENO) < 0 ||
         dup2(output, STDERR_FILENO) < 0) {
