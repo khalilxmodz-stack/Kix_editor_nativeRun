@@ -21,6 +21,9 @@ if [[ ! -f "$COMPILER_DIR/main.cpp" || ! -f "$COMPILER_DIR/kx_llvm_emitter.hpp" 
   exit 1
 fi
 
+# Git archives may not retain executable bits for shell scripts.
+find "$COMPILER_DIR" -type f -name '*.sh' -exec chmod +x {} +
+
 cd "$COMPILER_DIR"
 echo "== Build the KIX compiler for the Linux runner =="
 sh build.sh
