@@ -274,15 +274,23 @@ public class MainActivity extends Activity {
             if (completionPopup.isShowing()) completionPopup.dismiss();
             return;
         }
+        java.util.LinkedHashMap<String, String> candidates = new java.util.LinkedHashMap<>();
+        for (String word : completions) candidates.put(word, "Keyword / built-in");
+        collectEditorSymbols(all, candidates);
         java.util.ArrayList<String> found = new java.util.ArrayList<>();
-        for (String word : completions) {
+        for (String word : candidates.keySet()) {
             if (word.toLowerCase(java.util.Locale.ROOT).startsWith(prefix)
                     && !word.equalsIgnoreCase(prefix)) found.add(word);
         }
+        found.sort((a, b) -> {
+            int length = Integer.compare(a.length(), b.length());
+            return length != 0 ? length : a.compareToIgnoreCase(b);
+        });
         if (found.isEmpty()) {
             if (completionPopup.isShowing()) completionPopup.dismiss();
             return;
         }
+        editor.requestFocus();
         completionList.setAdapter(new ArrayAdapter<String>(this, android.R.layout.simple_list_item_1, found) {
             @Override public android.view.View getView(int position, android.view.View convertView,
                                                        android.view.ViewGroup parent) {
@@ -316,6 +324,26 @@ public class MainActivity extends Activity {
             }
         }
     }
+    private void collectEditorSymbols(String source, java.util.Map<String, String> candidates) {
+        String identifier = "[A-Za-z_][A-Za-z0-9_]*";
+        Pattern[] declarations = new Pattern[] {
+            Pattern.compile("\\bfn\\s+(" + identifier + ")\\s*\\("),
+            Pattern.compile("\\bstruct\\s+(" + identifier + ")"),
+            Pattern.compile("\\benum\\s+(" + identifier + ")"),
+            Pattern.compile("\\b(?:let|var|const|static)\\s*(?:\\([^)]*\\)\\s*)?(" + identifier + ")\\b"),
+            Pattern.compile("\\b(?:void|bool|char|str|string|i8|i16|i32|i64|u8|u16|u32|u64|f32|f64|int|float|double)\\s+(" + identifier + ")\\s*(?=[=;,):])")
+        };
+        for (Pattern declaration : declarations) {
+            Matcher matcher = declaration.matcher(source);
+            while (matcher.find()) {
+                String name = matcher.group(1);
+                if (name != null && !name.isEmpty()) candidates.put(name, "Your symbol");
+            }
+        }
+        Matcher parameters = Pattern.compile("\\b(?:void|bool|char|str|string|i8|i16|i32|i64|u8|u16|u32|u64|f32|f64|int|float|double)\\s+(" + identifier + ")\\s*(?=[,)])").matcher(source);
+        while (parameters.find()) candidates.put(parameters.group(1), "Parameter");
+    }
+
     private void insertCompletion(String word) {
         int cursor=editor.getSelectionStart();String all=editor.getText().toString();int start=cursor;
         while(start>0&&(Character.isLetterOrDigit(all.charAt(start-1))||all.charAt(start-1)=='_'))start--;
