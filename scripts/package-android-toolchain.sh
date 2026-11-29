@@ -115,7 +115,7 @@ resource_version = resource_dirs[-1].parent.parent.name
 print(f"Clang resource version: {resource_version}")
 
 # Executables must live in the APK native-library directory on Android 10+.
-jni_libs = Path(asset_path).parents[2] / "jniLibs/armeabi-v7a"
+jni_libs = Path(asset_path).parents[1] / "jniLibs/armeabi-v7a"
 jni_libs.mkdir(parents=True, exist_ok=True)
 clang_source = prefix / "bin/clang"
 lld_source = prefix / "bin/ld.lld"
@@ -134,7 +134,7 @@ subprocess.run([
     "--target=armv7a-linux-androideabi23",
     f"--sysroot={ndk_sysroot}",
     "-march=armv7-a", "-mfloat-abi=softfp", "-fPIE", "-pie", "-O2",
-    str(Path(__file__).resolve().parents[2] / "scripts/kix_clang_wrapper.c"),
+    str(Path(__file__).resolve().parents[1] / "scripts/kix_clang_wrapper.c"),
     "-o", str(wrapper_output),
 ], check=True)
 print(f"Created APK-native Clang launcher: {wrapper_output}")
