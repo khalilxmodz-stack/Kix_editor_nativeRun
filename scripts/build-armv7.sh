@@ -24,6 +24,31 @@ fi
 # Git archives may not retain executable bits for shell scripts.
 find "$COMPILER_DIR" -type f -name '*.sh' -exec chmod +x {} +
 
+# The archived emitter uses LLVM overflow intrinsics without explicit declarations.
+# Add the canonical declarations so Android NDK Clang accepts the generated IR.
+python3 - "$COMPILER_DIR/kx_llvm_emitter.hpp" <<'PY'
+from pathlib import Path
+import sys
+
+path = Path(sys.argv[1])
+source = path.read_text()
+needle = 'declare void @llvm.trap()\\n";'
+injected = """
+  const char* overflowTypes[] = {"i8", "i16", "i32", "i64"};
+  const char* overflowOps[] = {"sadd", "ssub", "smul", "uadd", "usub", "umul"};
+  for (const char* type : overflowTypes) {
+    for (const char* op : overflowOps) {
+      ir << "declare { " << type << ", i1 } @llvm." << op
+         << ".with.overflow." << type << "(" << type << ", " << type << ")\\n";
+    }
+  }
+"""
+if needle not in source:
+    raise SystemExit("KIX LLVM emitter patch anchor was not found; refusing an unsafe patch")
+path.write_text(source.replace(needle, needle + injected, 1))
+print("Patched LLVM overflow intrinsic declarations.")
+PY
+
 cd "$COMPILER_DIR"
 echo "== Build the KIX compiler for the Linux runner =="
 sh build.sh
