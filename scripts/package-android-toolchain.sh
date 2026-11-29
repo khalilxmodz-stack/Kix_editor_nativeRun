@@ -128,17 +128,24 @@ os.chmod(jni_libs / "libkix_lld_elf.so", 0o755)
 
 # Put LLVM's shared dependencies beside the APK-native executables. This keeps
 # Android's linker namespace inside the installed, executable native-lib path.
+shared_library_aliases = []
 for shared in sorted((prefix / "lib").iterdir()):
     if not shared.is_file() or ".so" not in shared.name:
         continue
-    destination = jni_libs / shared.name
+    packaged_name = shared.name if shared.name.endswith(".so") else shared.name + ".so"
+    destination = jni_libs / packaged_name
     data_source = shared.resolve()
     if destination.exists():
         if destination.read_bytes() != data_source.read_bytes():
             raise SystemExit(f"Conflicting shared library basename: {shared.name}")
-        continue
-    shutil.copyfile(data_source, destination)
-    os.chmod(destination, 0o755)
+    else:
+        shutil.copyfile(data_source, destination)
+        os.chmod(destination, 0o755)
+    shared_library_aliases.append(f"{shared.name}={packaged_name}")
+
+(prefix / "lib/kix-native-libraries.map").write_text(
+    "\\n".join(shared_library_aliases) + "\\n", encoding="utf-8"
+)
 
 ndk_bin = Path(ndk_root) / "toolchains/llvm/prebuilt/linux-x86_64/bin"
 ndk_sysroot = Path(ndk_root) / "toolchains/llvm/prebuilt/linux-x86_64/sysroot"
