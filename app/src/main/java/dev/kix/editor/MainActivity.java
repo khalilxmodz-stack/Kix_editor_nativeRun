@@ -324,7 +324,7 @@ public class MainActivity extends Activity {
 
                 runOnUiThread(() -> {
                     status.setText("KIX frontend + LLVM ARMv7 backend compiling…");
-                    output.setText("Generating and verifying LLVM IR, then linking an Android ARMv7 executable…");
+                    output.setText("Generating and verifying LLVM IR, then linking an Android ARMv7 shared program library…");
                 });
                 String buildResult = nativeBuild(
                         sourceFile.getAbsolutePath(),
@@ -352,7 +352,7 @@ public class MainActivity extends Activity {
                         stdinFile.getAbsolutePath(),
                         logFile.getAbsolutePath());
                 executable.setWritable(true, true);
-                if (runResult == null || !runResult.startsWith("OK\\n")) {
+                if (runResult == null || !runResult.startsWith("OK\n")) {
                     showRunResult("Native execution failed\\n\\n" +
                             (runResult == null ? "JNI runner returned no result." : runResult),
                             "Program execution failed");
