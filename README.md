@@ -1,11 +1,22 @@
-# KIX Editor Native
+<p align="center">
+  <img src="app/src/main/res/drawable/kix_launcher.xml" width="112" alt="KIX logo" />
+</p>
 
-Native Android editor for the KIX programming language.
+<h1 align="center">KIX Editor</h1>
+<p align="center">A native Android development environment for the KIX programming language.</p>
 
-## Current editor features
+<p align="center">
+  <strong>ARMv7 · JNI · LLVM · Native execution</strong>
+</p>
 
+## Editor experience
+
+- Branded KIX launcher icon and animated-style startup screen with a workspace loading indicator.
+- Dark, Light, and Monokai editor themes with configurable font size.
 - Monospace source editor for `.kx` files.
 - Live syntax highlighting for KIX keywords, types, functions, strings, numbers, operators, and comments.
+- Context-aware autocomplete for language keywords and built-ins, plus symbols declared in the current source file (functions, structs, enums, variables, and typed parameters).
+- Autocomplete popup is non-focusable and configured not to request the soft keyboard, so suggestions should not dismiss the keyboard while typing.
 - Save and open `main.kx` in app-private storage.
 - Dedicated STDIN input field and output panel.
 - Run integration that invokes a native KIX compiler when installed at the app's private `files/bin/kx` path, captures compiler/runtime output, and applies execution time limits.
@@ -63,6 +74,14 @@ The first Run extracts Clang resource files and the NDK sysroot into app-private
 - Android ARMv7 shared-library generation and JNI `dlopen` execution.
 
 The GitHub Actions build validates both ARMv7 PIE output and a JNI-loadable shared library, then verifies that the APK contains the JNI library and toolchain asset. A successful Linux CI build does not replace a physical-device execution test; the final runtime check must be performed on an ARMv7 Android device.
+
+## Launch experience and code completion
+
+The launcher opens a dedicated KIX splash screen before starting the editor. It presents the KIX brand mark, product name, and a short workspace preparation indicator, then transitions into the editor.
+
+Autocomplete combines the built-in KIX keyword/function list with declarations discovered in the current editor buffer. It recognizes function names, struct and enum names, common typed declarations, and typed parameters. Local symbols are identified separately in the suggestion list so project-defined names are easy to distinguish from KIX built-ins. Suggestions are filtered by the current identifier prefix and ordered by the closest name length.
+
+The completion popup is non-focusable, touchable, and configured with `INPUT_METHOD_NOT_NEEDED`; it must not take focus away from the source editor or intentionally hide the active keyboard. The editor retains focus when suggestions are refreshed.
 
 ## Android APK build
 
