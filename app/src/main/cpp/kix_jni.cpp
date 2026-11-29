@@ -54,7 +54,7 @@ Java_dev_kix_editor_MainActivity_nativeBuild(
             return toJava(env, "ERROR\nMissing compiler path or source/output path.");
         }
 
-        const std::string libraryPath = toolchainRoot + "/lib";
+        const std::string libraryPath = nativeLibraryDir + ":" + toolchainRoot + "/lib";
         const char* oldLibraryPath = std::getenv("LD_LIBRARY_PATH");
         const char* oldPath = std::getenv("PATH");
         const std::string mergedLibraryPath =
