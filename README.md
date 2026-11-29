@@ -49,8 +49,8 @@ When the user taps **Run**:
 1. The Java editor writes the current `.kx` source and STDIN into the app-private project directory.
 2. JNI calls the KIX `BuildManager` directly using the compiler headers extracted from the pinned `KIX_Compiler_v0.48.zip`.
 3. KIX builds typed IR and LLVM IR for `armv7a-linux-androideabi23`.
-4. The bundled Android Clang verifies the LLVM IR and links an ARMv7 PIE executable against the Android NDK API 23 sysroot.
-5. The app executes that generated program on the Android device and displays its output and exit code.
+4. The bundled Android Clang verifies the LLVM IR and links a JNI-loadable ARMv7 shared library against the Android NDK API 23 sysroot.
+5. The JNI runner loads the generated shared library with Android's dynamic linker, calls its KIX `main()` entry point, redirects STDIN/STDOUT, and displays program output and its exit code.
 
 The first Run extracts the packaged ARMv7 toolchain into app-private storage. The compiler and generated program do not require Termux to be installed. The APK currently targets `armeabi-v7a` and Android API 23 or newer.
 
@@ -60,9 +60,9 @@ The first Run extracts the packaged ARMv7 toolchain into app-private storage. Th
 - Bundled Termux ARMv7 Clang/LLVM/LLD runtime.
 - Pinned Android NDK ARMv7 API 23 headers and linker sysroot.
 - KIX compiler frontend and LLVM IR generation.
-- Android ARMv7 executable generation and local execution.
+- Android ARMv7 shared-library generation and JNI `dlopen` execution.
 
-The GitHub Actions build validates the cross-compiled ARMv7 backend and verifies that the APK contains the JNI library and toolchain asset. A successful Linux CI build does not replace a physical-device execution test; the final runtime check must be performed on an ARMv7 Android device.
+The GitHub Actions build validates both ARMv7 PIE output and a JNI-loadable shared library, then verifies that the APK contains the JNI library and toolchain asset. A successful Linux CI build does not replace a physical-device execution test; the final runtime check must be performed on an ARMv7 Android device.
 
 ## Android APK build
 
