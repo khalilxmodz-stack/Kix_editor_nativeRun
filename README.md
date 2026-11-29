@@ -50,13 +50,13 @@ When the user taps **Run**:
 2. JNI calls the KIX `BuildManager` directly using the compiler headers extracted from the pinned `KIX_Compiler_v0.48.zip`.
 3. KIX builds typed IR and LLVM IR for `armv7a-linux-androideabi23`.
 4. The bundled Android Clang verifies the LLVM IR and links a JNI-loadable ARMv7 shared library against the Android NDK API 23 sysroot.
-5. The JNI runner loads the generated shared library with Android's dynamic linker, calls its KIX `main()` entry point, redirects STDIN/STDOUT, and displays program output and its exit code.
+5. The editor binds to `RunnerService` in the dedicated Android `:runner` process. That process loads the generated shared library, calls its KIX `main()` entry point, redirects its own STDIN/STDOUT/STDERR, and returns captured output and the exit code over Messenger IPC. A trap, `exit()`, or native crash therefore terminates only the runner process, not the editor.
 
-The first Run extracts Clang resource files and the NDK sysroot into app-private storage. Clang, LLD, and their shared dependencies remain in the installed APK native-library directory. The compiler and generated program do not require Termux to be installed. The APK currently targets `armeabi-v7a` and Android API 24 or newer; generated KIX programs target Android API 23.
+The first Run extracts Clang resource files and the NDK sysroot into app-private storage. Clang, LLD, and their shared dependencies remain in the installed APK native-library directory. The compiler and generated program do not require Termux to be installed. The runner is limited to 10 seconds per program. The Output screen has a Stop control; timeout or manual cancellation kills only the `:runner` process. The editor process does not redirect or modify its standard file descriptors. The APK currently targets `armeabi-v7a` and Android API 24 or newer; generated KIX programs target Android API 23.
 
 ### Native components
 
-- `libkix_jni.so`: C++17 JNI bridge linked with the KIX Compiler API.
+- `libkix_jni.so`: C++17 JNI bridge linked with the KIX Compiler API; compilation remains in the editor process and execution is invoked from `RunnerService`.
 - APK-native Termux ARMv7 Clang/LLVM/LLD executables and shared dependencies.
 - Pinned Android NDK ARMv7 API 23 headers and linker sysroot.
 - KIX compiler frontend and LLVM IR generation.
