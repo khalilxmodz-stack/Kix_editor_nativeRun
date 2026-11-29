@@ -134,9 +134,11 @@ public class MainActivity extends Activity {
         compactButton("Save", actions, this::saveFile);
         compactButton("Open", actions, this::openFile);
         compactButton("Aa ⚙", actions, this::showEditorSettings);
-        compactButton("basicKIX", actions, () -> startActivity(new Intent(this, BasicKixActivity.class)));
-        compactButton("About", actions, this::showAbout);
         root.addView(actions);
+        LinearLayout moreActions = row();
+        compactButton("basicKIX", moreActions, () -> startActivity(new Intent(this, BasicKixActivity.class)));
+        compactButton("About", moreActions, this::showAbout);
+        root.addView(moreActions);
 
         editor = new EditText(this);
         editor.setText(sample);
