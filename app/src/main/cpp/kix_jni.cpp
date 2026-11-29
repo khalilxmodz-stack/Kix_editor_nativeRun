@@ -1,4 +1,9 @@
 #include <jni.h>
+#include <dlfcn.h>
+#include <fcntl.h>
+#include <unistd.h>
+#include <cstdio>
+#include <cstring>
 
 #include <cstdlib>
 #include <exception>
@@ -93,4 +98,94 @@ Java_dev_kix_editor_MainActivity_nativeBuild(
     } catch (...) {
         return toJava(env, "ERROR\nUnknown native KIX compiler failure.");
     }
+}
+
+extern "C" JNIEXPORT jstring JNICALL
+Java_dev_kix_editor_MainActivity_nativeRun(
+        JNIEnv* env,
+        jclass,
+        jstring libraryPathValue,
+        jstring stdinPathValue,
+        jstring outputPathValue) {
+    const std::string libraryPath = fromJava(env, libraryPathValue);
+    const std::string stdinPath = fromJava(env, stdinPathValue);
+    const std::string outputPath = fromJava(env, outputPathValue);
+    if (libraryPath.empty() || stdinPath.empty() || outputPath.empty()) {
+        return toJava(env, "ERROR\\nMissing generated library or I/O file path.");
+    }
+
+    void* mathHandle = dlopen("libm.so", RTLD_NOW | RTLD_GLOBAL);
+    void* library = dlopen(libraryPath.c_str(), RTLD_NOW | RTLD_LOCAL);
+    if (library == nullptr) {
+        const char* error = dlerror();
+        if (mathHandle != nullptr) dlclose(mathHandle);
+        return toJava(env, std::string("ERROR\\nAndroid linker: ") +
+                (error ? error : "could not load generated KIX library"));
+    }
+
+    dlerror();
+    using KixMain = int (*)();
+    auto entry = reinterpret_cast<KixMain>(dlsym(library, "main"));
+    const char* symbolError = dlerror();
+    if (entry == nullptr || symbolError != nullptr) {
+        std::string message = std::string("ERROR\\nGenerated KIX library has no callable main(): ") +
+                (symbolError ? symbolError : "symbol not found");
+        dlclose(library);
+        if (mathHandle != nullptr) dlclose(mathHandle);
+        return toJava(env, message);
+    }
+
+    const int savedStdin = dup(STDIN_FILENO);
+    const int savedStdout = dup(STDOUT_FILENO);
+    const int savedStderr = dup(STDERR_FILENO);
+    const int input = open(stdinPath.c_str(), O_RDONLY);
+    const int output = open(outputPath.c_str(), O_WRONLY | O_CREAT | O_TRUNC, 0600);
+    if (savedStdin < 0 || savedStdout < 0 || savedStderr < 0 || input < 0 || output < 0) {
+        if (savedStdin >= 0) close(savedStdin);
+        if (savedStdout >= 0) close(savedStdout);
+        if (savedStderr >= 0) close(savedStderr);
+        if (input >= 0) close(input);
+        if (output >= 0) close(output);
+        dlclose(library);
+        if (mathHandle != nullptr) dlclose(mathHandle);
+        return toJava(env, std::string("ERROR\\nCannot prepare program I/O: ") + std::strerror(errno));
+    }
+
+    if (dup2(input, STDIN_FILENO) < 0 ||
+        dup2(output, STDOUT_FILENO) < 0 ||
+        dup2(output, STDERR_FILENO) < 0) {
+        dup2(savedStdin, STDIN_FILENO);
+        dup2(savedStdout, STDOUT_FILENO);
+        dup2(savedStderr, STDERR_FILENO);
+        close(savedStdin); close(savedStdout); close(savedStderr);
+        close(input); close(output);
+        dlclose(library);
+        if (mathHandle != nullptr) dlclose(mathHandle);
+        return toJava(env, std::string("ERROR\\nCannot redirect program I/O: ") + std::strerror(errno));
+    }
+
+    clearerr(stdin);
+    clearerr(stdout);
+    clearerr(stderr);
+    int exitCode = -1;
+    try {
+        exitCode = entry();
+        fflush(nullptr);
+    } catch (...) {
+        fflush(nullptr);
+        exitCode = 255;
+    }
+
+    dup2(savedStdin, STDIN_FILENO);
+    dup2(savedStdout, STDOUT_FILENO);
+    dup2(savedStderr, STDERR_FILENO);
+    clearerr(stdin);
+    clearerr(stdout);
+    clearerr(stderr);
+    close(savedStdin); close(savedStdout); close(savedStderr);
+    close(input); close(output);
+    dlclose(library);
+    if (mathHandle != nullptr) dlclose(mathHandle);
+
+    return toJava(env, "OK\\n[exit code: " + std::to_string(exitCode) + "]");
 }
