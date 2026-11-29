@@ -66,6 +66,8 @@ int main(int argc, char **argv) {
     if (!compile_only) {
         args[count++] = "-shared";
         args[count++] = "-fPIC";
+        args[count++] = "-Wl,-u,main";
+        args[count++] = "-Wl,--export-dynamic-symbol=main";
     }
     args[count] = NULL;
 
