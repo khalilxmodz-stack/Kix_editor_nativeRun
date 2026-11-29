@@ -16,6 +16,7 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <activity android:name=".BasicKixActivity" android:exported="false" />
         <activity android:name=".InputActivity" android:exported="false" />
         <activity
             android:name=".OutputActivity"
