@@ -98,7 +98,7 @@ echo "== Link Android ARMv7 executables with the NDK sysroot =="
 
 echo "== Link a JNI-loadable Android ARMv7 shared program library =="
 "$ANDROID_CLANG" --target="$TARGET" --sysroot="$NDK_ROOT/toolchains/llvm/prebuilt/linux-x86_64/sysroot" \
-  -march=armv7-a -mfloat-abi=softfp -shared -fPIC \
+  -march=armv7-a -mfloat-abi=softfp -shared -fPIC -Wl,-u,main -Wl,--export-dynamic-symbol=main \
   "$OUTPUT/armv7/kix_smoke.o" -o "$OUTPUT/armv7/kix-smoke-android-armv7.so"
 
 echo "== Validate ARMv7 ELF output =="
@@ -113,7 +113,7 @@ for binary in \
   file "$binary"
 done
 readelf -h "$OUTPUT/armv7/kix-smoke-android-armv7.so" | grep -q "Type:.*DYN"
-readelf --dyn-syms "$OUTPUT/armv7/kix-smoke-android-armv7.so" | grep -Eq "GLOBAL.*FUNC.*main"
+readelf --dyn-syms "$OUTPUT/armv7/kix-smoke-android-armv7.so" | grep -Eq "FUNC.*GLOBAL.*main"
 
 cat > "$OUTPUT/BUILD_INFO.txt" <<INFO
 KIX compiler: v0.48.2
