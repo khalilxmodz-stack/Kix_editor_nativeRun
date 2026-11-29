@@ -17,6 +17,9 @@ public class OutputActivity extends Activity {
     public static final String EXTRA_OUTPUT = "dev.kix.editor.extra.OUTPUT";
     public static final String EXTRA_STATUS = "dev.kix.editor.extra.STATUS";
     private static volatile OutputActivity active;
+    private static volatile String pendingOutput;
+    private static volatile String pendingStatus;
+    private volatile boolean uiReady;
     private TextView console, state;
     private String latestOutput = "";
     private int dp(float n) { return (int)(n * getResources().getDisplayMetrics().density + 0.5f); }
@@ -71,12 +74,21 @@ public class OutputActivity extends Activity {
         root.addView(back, new LinearLayout.LayoutParams(-1,dp(48)));
         back.setOnClickListener(v -> finish());
         copy.setOnClickListener(v -> copyOutput());
-        update(getIntent().getStringExtra(EXTRA_OUTPUT), getIntent().getStringExtra(EXTRA_STATUS));
+        uiReady = true;
+        String firstOutput = pendingOutput != null ? pendingOutput : getIntent().getStringExtra(EXTRA_OUTPUT);
+        String firstStatus = pendingStatus != null ? pendingStatus : getIntent().getStringExtra(EXTRA_STATUS);
+        pendingOutput = null;
+        pendingStatus = null;
+        update(firstOutput, firstStatus);
     }
 
     public static void update(String message, String statusText) {
         OutputActivity screen = active;
-        if (screen == null) return;
+        if (screen == null || !screen.uiReady) {
+            pendingOutput = message;
+            pendingStatus = statusText;
+            return;
+        }
         screen.runOnUiThread(() -> {
             screen.latestOutput = message == null ? "" : message;
             screen.console.setText(screen.latestOutput);
