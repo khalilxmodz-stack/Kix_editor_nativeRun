@@ -7,6 +7,10 @@
 #include <string.h>
 #include <unistd.h>
 
+#ifndef PATH_MAX
+#define PATH_MAX 4096
+#endif
+
 /*
  * APK-native launcher for the bundled ARMv7 Clang toolchain.
  * Android permits execution from the installed APK native-library directory,
