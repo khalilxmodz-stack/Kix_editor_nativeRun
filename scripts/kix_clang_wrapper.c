@@ -58,13 +58,14 @@ int main(int argc, char **argv) {
     args[count++] = linker_arg;
     args[count++] = "-fuse-ld=lld";
 
+    for (int i = 1; i < argc; ++i) {
+        args[count++] = argv[i];
+    }
+
+    /* Keep these last so they override any PIE defaults from the compiler API. */
     if (!compile_only) {
         args[count++] = "-shared";
         args[count++] = "-fPIC";
-    }
-
-    for (int i = 1; i < argc; ++i) {
-        args[count++] = argv[i];
     }
     args[count] = NULL;
 
