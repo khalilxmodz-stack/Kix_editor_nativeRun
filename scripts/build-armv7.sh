@@ -96,16 +96,24 @@ echo "== Link Android ARMv7 executables with the NDK sysroot =="
   -march=armv7-a -mfloat-abi=softfp -fPIE -pie -Wl,--no-undefined \
   "$OUTPUT/armv7/armv7_abi.o" -o "$OUTPUT/armv7/armv7-abi-android-armv7"
 
+echo "== Link a JNI-loadable Android ARMv7 shared program library =="
+"$ANDROID_CLANG" --target="$TARGET" --sysroot="$NDK_ROOT/toolchains/llvm/prebuilt/linux-x86_64/sysroot" \
+  -march=armv7-a -mfloat-abi=softfp -shared -fPIC \
+  "$OUTPUT/armv7/kix_smoke.o" -o "$OUTPUT/armv7/kix-smoke-android-armv7.so"
+
 echo "== Validate ARMv7 ELF output =="
 for binary in \
   "$OUTPUT/armv7/kix_smoke.o" \
   "$OUTPUT/armv7/armv7_abi.o" \
   "$OUTPUT/armv7/kix-smoke-android-armv7" \
-  "$OUTPUT/armv7/armv7-abi-android-armv7"; do
+  "$OUTPUT/armv7/armv7-abi-android-armv7" \
+  "$OUTPUT/armv7/kix-smoke-android-armv7.so"; do
   readelf -h "$binary" | grep -q "Class:.*ELF32"
   readelf -h "$binary" | grep -q "Machine:.*ARM"
   file "$binary"
 done
+readelf -h "$OUTPUT/armv7/kix-smoke-android-armv7.so" | grep -q "Type:.*DYN"
+readelf -Ws "$OUTPUT/armv7/kix-smoke-android-armv7.so" | grep -Eq "GLOBAL.*FUNC.*main"
 
 cat > "$OUTPUT/BUILD_INFO.txt" <<INFO
 KIX compiler: v0.48.2
@@ -119,6 +127,7 @@ Outputs:
 - armv7/armv7_abi.o
 - armv7/kix-smoke-android-armv7
 - armv7/armv7-abi-android-armv7
+- armv7/kix-smoke-android-armv7.so (JNI/dlopen-loadable shared library)
 
 The ARMv7 files are cross-compiled Android ELF artifacts.
 They are not executed on the Linux x86_64 runner.
