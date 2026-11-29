@@ -57,7 +57,15 @@ public class MainActivity extends Activity {
     private SharedPreferences preferences;
     private int editorFontSize = 17;
     private String editorTheme = "Midnight";
-    private final String[] completions = {"while","when","where","with","if","else","for","foreach","loop","do","break","continue","return","fn","extern","pub","private","let","var","const","static","mut","global","struct","enum","union","typedef","type","switch","case","default","match","true","false","null","nil","void","bool","char","str","string","i8","i16","i32","i64","u8","u16","u32","u64","f32","f64","int","float","double","short","long","unsigned","sizeof","alignof","typeof","import","include","module","as","and","or","not","in","is","new","delete","this","self","puts","printf","scanf","fgets","strlen","strcmp","malloc","free","main","println","print","read_int","read_line"};
+    private final String[] completions = {
+        "fn","extern","return","if","else","while","for","break","continue",
+        "switch","case","default","struct","enum","typedef","const","static",
+        "sizeof","import","module","as","true","false","null","and","or","not",
+        "void","bool","char","str","string","i8","i16","i32","i64","u8","u16","u32","u64",
+        "f32","f64","int","float","double",
+        "puts","printf","scanf","strlen","strcmp","malloc","free","fgets","fopen",
+        "fread","fwrite","fseeko","ftello","fclose","memcpy","main"
+    }
     private final String sample =
         "extern fn puts(str text) -> i32;\n\n" +
         "fn main() -> i32 {\n" +
