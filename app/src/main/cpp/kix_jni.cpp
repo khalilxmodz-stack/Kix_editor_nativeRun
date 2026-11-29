@@ -111,7 +111,7 @@ Java_dev_kix_editor_MainActivity_nativeRun(
     const std::string stdinPath = fromJava(env, stdinPathValue);
     const std::string outputPath = fromJava(env, outputPathValue);
     if (libraryPath.empty() || stdinPath.empty() || outputPath.empty()) {
-        return toJava(env, "ERROR\\nMissing generated library or I/O file path.");
+        return toJava(env, "ERROR\nMissing generated library or I/O file path.");
     }
 
     void* mathHandle = dlopen("libm.so", RTLD_NOW | RTLD_GLOBAL);
@@ -119,7 +119,7 @@ Java_dev_kix_editor_MainActivity_nativeRun(
     if (library == nullptr) {
         const char* error = dlerror();
         if (mathHandle != nullptr) dlclose(mathHandle);
-        return toJava(env, std::string("ERROR\\nAndroid linker: ") +
+        return toJava(env, std::string("ERROR\nAndroid linker: ") +
                 (error ? error : "could not load generated KIX library"));
     }
 
@@ -128,7 +128,7 @@ Java_dev_kix_editor_MainActivity_nativeRun(
     auto entry = reinterpret_cast<KixMain>(dlsym(library, "main"));
     const char* symbolError = dlerror();
     if (entry == nullptr || symbolError != nullptr) {
-        std::string message = std::string("ERROR\\nGenerated KIX library has no callable main(): ") +
+        std::string message = std::string("ERROR\nGenerated KIX library has no callable main(): ") +
                 (symbolError ? symbolError : "symbol not found");
         dlclose(library);
         if (mathHandle != nullptr) dlclose(mathHandle);
@@ -148,7 +148,7 @@ Java_dev_kix_editor_MainActivity_nativeRun(
         if (output >= 0) close(output);
         dlclose(library);
         if (mathHandle != nullptr) dlclose(mathHandle);
-        return toJava(env, std::string("ERROR\\nCannot prepare program I/O: ") + std::strerror(errno));
+        return toJava(env, std::string("ERROR\nCannot prepare program I/O: ") + std::strerror(errno));
     }
 
     if (dup2(input, STDIN_FILENO) < 0 ||
@@ -161,7 +161,7 @@ Java_dev_kix_editor_MainActivity_nativeRun(
         close(input); close(output);
         dlclose(library);
         if (mathHandle != nullptr) dlclose(mathHandle);
-        return toJava(env, std::string("ERROR\\nCannot redirect program I/O: ") + std::strerror(errno));
+        return toJava(env, std::string("ERROR\nCannot redirect program I/O: ") + std::strerror(errno));
     }
 
     clearerr(stdin);
@@ -187,5 +187,5 @@ Java_dev_kix_editor_MainActivity_nativeRun(
     dlclose(library);
     if (mathHandle != nullptr) dlclose(mathHandle);
 
-    return toJava(env, "OK\\n[exit code: " + std::to_string(exitCode) + "]");
+    return toJava(env, "OK\n[exit code: " + std::to_string(exitCode) + "]");
 }
