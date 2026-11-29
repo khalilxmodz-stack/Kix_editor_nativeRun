@@ -136,7 +136,7 @@ Java_dev_kix_editor_MainActivity_nativeBuild(
 }
 
 extern "C" JNIEXPORT jstring JNICALL
-Java_dev_kix_editor_MainActivity_nativeRun(
+Java_dev_kix_editor_RunnerService_nativeRun(
         JNIEnv* env,
         jclass,
         jstring libraryPathValue,
