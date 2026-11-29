@@ -21,6 +21,8 @@ public class OutputActivity extends Activity {
     private static volatile String pendingStatus;
     private volatile boolean uiReady;
     private TextView console, state;
+    private Button stop;
+    private static volatile Runnable stopAction;
     private String latestOutput = "";
     private int dp(float n) { return (int)(n * getResources().getDisplayMetrics().density + 0.5f); }
 
@@ -47,6 +49,10 @@ public class OutputActivity extends Activity {
         copy.setText("Copy all");
         copy.setAllCaps(false);
         header.addView(copy, new LinearLayout.LayoutParams(-2, dp(44)));
+        stop = new Button(this);
+        stop.setText("Stop");
+        stop.setAllCaps(false);
+        header.addView(stop, new LinearLayout.LayoutParams(-2, dp(44)));
         root.addView(header);
 
         state = new TextView(this);
@@ -74,12 +80,21 @@ public class OutputActivity extends Activity {
         root.addView(back, new LinearLayout.LayoutParams(-1,dp(48)));
         back.setOnClickListener(v -> finish());
         copy.setOnClickListener(v -> copyOutput());
+        stop.setOnClickListener(v -> {
+            Runnable action = stopAction;
+            if (action != null) action.run();
+            else Toast.makeText(this, "No running program", Toast.LENGTH_SHORT).show();
+        });
         uiReady = true;
         String firstOutput = pendingOutput != null ? pendingOutput : getIntent().getStringExtra(EXTRA_OUTPUT);
         String firstStatus = pendingStatus != null ? pendingStatus : getIntent().getStringExtra(EXTRA_STATUS);
         pendingOutput = null;
         pendingStatus = null;
         update(firstOutput, firstStatus);
+    }
+
+    public static void setStopAction(Runnable action) {
+        stopAction = action;
     }
 
     public static void update(String message, String statusText) {
