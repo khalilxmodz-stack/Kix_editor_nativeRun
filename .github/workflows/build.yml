@@ -1,9 +1,7 @@
-name: KIX Editor Android Build
+name: KIX Editor and Android ARMv7 Cross Build
 
 on:
   push:
-    branches: [ main ]
-  pull_request:
     branches: [ main ]
   workflow_dispatch:
 
@@ -12,10 +10,10 @@ permissions:
 
 jobs:
   build:
-    name: Build debug APK
-    runs-on: ubuntu-latest
+    name: Build KIX and Android ARMv7 artifacts
+    runs-on: ubuntu-24.04
     steps:
-      - name: Checkout
+      - name: Checkout main
         uses: actions/checkout@v4
 
       - name: Set up JDK 17
@@ -29,13 +27,29 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: Build APK
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android NDK
+        run: sdkmanager --install "ndk;27.2.12479018"
+
+      - name: Install Linux LLVM tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang llvm lld binutils unzip
+
+      - name: Build and test KIX for Android ARMv7
+        run: bash scripts/build-armv7.sh
+
+      - name: Build KIX Editor APK
         run: gradle --no-daemon assembleDebug
 
-      - name: Upload APK
+      - name: Upload ARMv7 binaries and APK
         uses: actions/upload-artifact@v4
         with:
-          name: KIX-Editor-debug-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: KIX-Android-ARMv7-and-Editor
+          path: |
+            build/armv7/**
+            app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
