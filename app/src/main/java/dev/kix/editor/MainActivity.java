@@ -31,6 +31,11 @@ public class MainActivity extends Activity {
             String clangPath,
             String toolchainRoot);
 
+    private static native String nativeRun(
+            String libraryPath,
+            String stdinPath,
+            String outputPath);
+
     private EditText editor, stdin;
     private TextView output, fileLabel, status;
     private final String sample =
@@ -311,7 +316,7 @@ public class MainActivity extends Activity {
                 });
                 File toolchain = prepareToolchain();
                 File clangWrapper = createClangWrapper(toolchain);
-                File executable = new File(work, "main");
+                File executable = new File(work, "main.so");
                 File llvmFile = new File(work, "main.ll");
                 if (executable.exists()) executable.delete();
 
@@ -337,20 +342,24 @@ public class MainActivity extends Activity {
                     return;
                 }
 
-                executable.setExecutable(true, true);
+                executable.setReadable(true, false);
+                executable.setWritable(false, false);
                 File logFile = new File(work, "kix-output.txt");
-                Process run = new ProcessBuilder(executable.getAbsolutePath())
-                        .directory(work).redirectErrorStream(true)
-                        .redirectInput(stdinFile).redirectOutput(logFile).start();
-                if (!run.waitFor(30, TimeUnit.SECONDS)) {
-                    run.destroyForcibly();
-                    throw new IOException("Program timed out after 30 seconds");
+                String runResult = nativeRun(
+                        executable.getAbsolutePath(),
+                        stdinFile.getAbsolutePath(),
+                        logFile.getAbsolutePath());
+                executable.setWritable(true, true);
+                if (runResult == null || !runResult.startsWith("OK\\n")) {
+                    showRunResult("Native execution failed\\n\\n" +
+                            (runResult == null ? "JNI runner returned no result." : runResult),
+                            "Program execution failed");
+                    return;
                 }
                 String runLog = readText(logFile);
                 String message = (runLog.isEmpty() ? "(no output)" : runLog) +
-                        "\n\n[exit code: " + run.exitValue() + "]";
-                showRunResult(message,
-                        run.exitValue() == 0 ? "Compiled and executed on Android ARMv7" : "Program exited with errors");
+                        "\\n\\n" + runResult.substring(3);
+                showRunResult(message, "Compiled and executed on Android ARMv7");
             } catch (Exception ex) {
                 showRunResult("Run error: " + ex.getMessage(), "Run failed");
             }
