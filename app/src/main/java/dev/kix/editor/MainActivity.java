@@ -274,10 +274,11 @@ public class MainActivity extends Activity {
         File launcher = new File(nativeDir, "libkix_clang.so");
         File clangBinary = new File(nativeDir, "libkix_clang_bin.so");
         File lldBinary = new File(nativeDir, "libkix_lld_bin.so");
-        if (!launcher.isFile() || !clangBinary.isFile() || !lldBinary.isFile()) {
+        File lldElf = new File(nativeDir, "libkix_lld_elf.so");
+        if (!launcher.isFile() || !clangBinary.isFile() || !lldBinary.isFile() || !lldElf.isFile()) {
             throw new IOException("APK-native ARMv7 Clang/LLD launchers were not installed");
         }
-        if (!launcher.canExecute() || !clangBinary.canExecute() || !lldBinary.canExecute()) {
+        if (!launcher.canExecute() || !clangBinary.canExecute() || !lldBinary.canExecute() || !lldElf.canExecute()) {
             throw new IOException("Android did not mark the packaged ARMv7 toolchain as executable");
         }
 
