@@ -1,29 +1,27 @@
 # KIX Editor Native
 
-A native Android editor project for the KIX programming language.
+Native Android editor for the KIX programming language.
 
-## Current first milestone
+## Current editor features
 
-- Native Android UI with a monospace KIX source editor.
-- On-screen keyboard support and a dedicated STDIN text field.
+- Monospace source editor for `.kx` files.
+- Live syntax highlighting for KIX keywords, types, functions, strings, numbers, operators, and comments.
 - Save and open `main.kx` in app-private storage.
-- Output panel and an explicitly-labeled offline preview for simple `puts("...")` / `printf("...")` string literals.
-- GitHub Actions builds a debug APK and uploads it as an artifact.
+- Dedicated STDIN input field and output panel.
+- Run integration that invokes the native KIX compiler when installed at the app's private `files/bin/kx` path, captures compiler/runtime output, and applies execution time limits.
 
-## Important runtime status
+## Native compiler requirement
 
-The preview runner is **not** the KIX compiler and does not execute arbitrary KIX programs. The KIX 0.48.x toolchain uses a native compiler / LLVM workflow; integrating that compiler for Android requires its source tree, Android NDK/LLVM compatibility work, and packaged native binaries for supported ABIs. This initial build does not claim native compilation yet.
+**The KIX compiler is not included in this APK yet.** The Run button does not fake compilation: it reports that the Android compiler is missing. To enable real compilation, provide the KIX 0.48.2 compiler source/archive and its LLVM dependencies so an Android arm64-v8a build can be produced and packaged at `app/src/main/assets/bin/kx`. The Android port must also verify the compiler's actual output naming and runtime library requirements.
+
+The available KIX Arabic guide documents the language and CLI examples, but it is not the compiler source code.
 
 ## Build
 
-The GitHub Actions workflow is `.github/workflows/build.yml`. It runs:
+GitHub Actions workflow: `.github/workflows/build.yml`
 
 ```sh
 gradle --no-daemon assembleDebug
 ```
 
-The APK is uploaded as the `KIX-Editor-debug-apk` workflow artifact.
-
-## Next runtime milestone
-
-Port or cross-compile the KIX compiler for Android (arm64-v8a first), bundle the executable and required shared libraries, then connect Run + STDIN to a process runner with timeout, cancellation, and output capture.
+The workflow uploads `app/build/outputs/apk/debug/app-debug.apk` as the `KIX-Editor-debug-apk` artifact.
