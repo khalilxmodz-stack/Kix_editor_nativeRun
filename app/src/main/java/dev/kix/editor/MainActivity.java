@@ -10,6 +10,11 @@ import android.text.TextWatcher;
 import android.text.Spannable;
 import android.text.style.ForegroundColorSpan;
 import android.view.Gravity;
+import android.content.SharedPreferences;
+import android.app.AlertDialog;
+import android.widget.ArrayAdapter;
+import android.widget.ListView;
+import android.widget.PopupWindow;
 import android.view.inputmethod.InputMethodManager;
 import android.content.Context;
 import android.system.ErrnoException;
@@ -42,9 +47,17 @@ public class MainActivity extends Activity {
             String outputPath);
 
     private String clangResourceVersion;
-    private EditText editor, stdin;
+    private EditText editor;
     private Button runButton;
     private TextView fileLabel, status;
+    private static final int REQUEST_PROGRAM_INPUT = 7104;
+    private PopupWindow completionPopup;
+    private ListView completionList;
+    private boolean applyingCompletion;
+    private SharedPreferences preferences;
+    private int editorFontSize = 17;
+    private String editorTheme = "Midnight";
+    private final String[] completions = {"while","when","where","with","if","else","for","foreach","loop","do","break","continue","return","fn","extern","pub","private","let","var","const","static","mut","global","struct","enum","union","typedef","type","switch","case","default","match","true","false","null","nil","void","bool","char","str","string","i8","i16","i32","i64","u8","u16","u32","u64","f32","f64","int","float","double","short","long","unsigned","sizeof","alignof","typeof","import","include","module","as","and","or","not","in","is","new","delete","this","self","puts","printf","scanf","fgets","strlen","strcmp","malloc","free","main","println","print","read_int","read_line"};
     private final String sample =
         "extern fn puts(str text) -> i32;\n\n" +
         "fn main() -> i32 {\n" +
@@ -74,6 +87,9 @@ public class MainActivity extends Activity {
         super.onCreate(state);
         getWindow().setStatusBarColor(Color.rgb(12,16,25));
         getWindow().setNavigationBarColor(Color.rgb(12,16,25));
+        preferences = getSharedPreferences("kix_editor_preferences", MODE_PRIVATE);
+        editorFontSize = preferences.getInt("font_size", 17);
+        editorTheme = preferences.getString("theme", "Midnight");
         LinearLayout root = column(); root.setBackgroundColor(Color.rgb(12,16,25));
         root.setPadding(dp(12), dp(8), dp(12), dp(8));
         setContentView(root);
@@ -88,10 +104,10 @@ public class MainActivity extends Activity {
         fileLabel = text("main.kx  •  Local project", 12, Color.LTGRAY);
         root.addView(fileLabel);
         LinearLayout actions = row();
-        runButton = button("Run ▶", actions, this::runKix);
-        button("Save", actions, this::saveFile);
-        button("Open", actions, this::openFile);
-        button("Keyboard", actions, this::showKeyboard);
+        runButton = compactButton("▶", actions, this::runKix);
+        compactButton("Save", actions, this::saveFile);
+        compactButton("Open", actions, this::openFile);
+        compactButton("Aa ⚙", actions, this::showEditorSettings);
         root.addView(actions);
 
         editor = new EditText(this);
@@ -99,11 +115,11 @@ public class MainActivity extends Activity {
         editor.setTextColor(Color.rgb(225,232,242));
         editor.setHintTextColor(Color.GRAY);
         editor.setHint("Write KIX code here...");
-        editor.setTextSize(16);
+        editor.setTextSize(editorFontSize);
         editor.setTypeface(Typeface.MONOSPACE);
         editor.setGravity(Gravity.TOP | Gravity.START);
         editor.setPadding(dp(12), dp(12), dp(12), dp(12));
-        editor.setBackgroundColor(Color.rgb(22,29,42));
+        applyEditorTheme();
         editor.setInputType(android.text.InputType.TYPE_CLASS_TEXT |
                 android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE |
                 android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS |
@@ -113,22 +129,15 @@ public class MainActivity extends Activity {
         ep.topMargin = dp(8); ep.bottomMargin = dp(8);
         root.addView(editor, ep);
 
-        root.addView(text("STDIN  •  Input for your program", 12, Color.rgb(150,190,220)));
-        stdin = new EditText(this);
-        stdin.setSingleLine(true); stdin.setTextSize(14);
-        stdin.setHint("Type input here…"); stdin.setTextColor(Color.WHITE);
-        stdin.setHintTextColor(Color.GRAY); stdin.setTypeface(Typeface.MONOSPACE);
-        stdin.setPadding(dp(10), 0, dp(10), 0);
-        stdin.setBackgroundColor(Color.rgb(22,29,42));
-        root.addView(stdin, new LinearLayout.LayoutParams(-1, dp(44)));
-
         status = text("Ready • KIX v0.48.2 ARMv7 compiler", 11, Color.rgb(110,190,140));
         status.setPadding(0, dp(7), 0, dp(3)); root.addView(status);
 
+        setupCompletionPopup();
         editor.addTextChangedListener(new TextWatcher() {
             public void beforeTextChanged(CharSequence s,int st,int c,int a) {}
             public void onTextChanged(CharSequence s,int st,int before,int count) {
                 status.setText("Modified • unsaved changes");
+                if (!applyingCompletion) updateCompletions();
             }
             public void afterTextChanged(Editable e) { applySyntaxHighlighting(e); }
         });
