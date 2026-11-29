@@ -372,6 +372,7 @@ public class MainActivity extends Activity {
                     return;
                 }
 
+                executable.setExecutable(true, true);
                 executable.setReadable(true, false);
                 executable.setWritable(false, false);
                 File logFile = new File(work, "kix-output.txt");
