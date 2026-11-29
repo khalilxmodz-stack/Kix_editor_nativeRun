@@ -35,7 +35,8 @@ jobs:
           echo "SDKMANAGER=$SDKMANAGER" >> "$GITHUB_ENV"
 
       - name: Install Android NDK
-        run: "$SDKMANAGER" --install "ndk;27.2.12479018"
+        run: |
+          "$SDKMANAGER" --install "ndk;27.2.12479018"
 
       - name: Install Linux LLVM tools
         run: |
