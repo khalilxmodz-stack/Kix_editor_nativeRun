@@ -28,7 +28,6 @@ import re
 import shutil
 import subprocess
 import sys
-import urllib.request
 import zipfile
 from pathlib import Path
 
@@ -97,7 +96,11 @@ for name, package in sorted(selected.items()):
     if not destination.exists():
         url = repo + "/" + filename
         print(f"Downloading {name}...")
-        urllib.request.urlretrieve(url, destination)
+        subprocess.run(
+            ["curl", "--fail", "--location", "--retry", "3",
+             "--user-agent", "apt/2.7.14", url, "-o", str(destination)],
+            check=True,
+        )
     subprocess.run(["dpkg-deb", "-x", str(destination), str(stage_dir)], check=True)
 
 prefix = stage_dir / "data/data/com.termux/files/usr"
