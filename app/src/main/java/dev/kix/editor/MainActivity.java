@@ -29,13 +29,16 @@ public class MainActivity extends Activity {
             String outputPath,
             String llvmPath,
             String clangPath,
-            String toolchainRoot);
+            String toolchainRoot,
+            String nativeLibraryDir,
+            String resourceVersion);
 
     private static native String nativeRun(
             String libraryPath,
             String stdinPath,
             String outputPath);
 
+    private String clangResourceVersion;
     private EditText editor, stdin;
     private TextView output, fileLabel, status;
     private final String sample =
@@ -191,11 +194,11 @@ public class MainActivity extends Activity {
     private File prepareToolchain() throws IOException {
         File installRoot = new File(getFilesDir(), "kix-toolchain");
         File usr = new File(installRoot, "usr");
-        File clang = new File(usr, "bin/clang");
-        File lld = new File(usr, "bin/ld.lld");
+        File resourceRoot = new File(usr, "lib/clang");
+        File sysrootInclude = new File(usr, "ndk-sysroot/usr/include");
         File marker = new File(installRoot, ".installed");
 
-        if (marker.isFile() && clang.isFile() && lld.isFile()) return usr;
+        if (marker.isFile() && resourceRoot.isDirectory() && sysrootInclude.isDirectory()) return usr;
 
         deleteRecursive(installRoot);
         if (!installRoot.mkdirs() && !installRoot.isDirectory()) {
@@ -237,16 +240,9 @@ public class MainActivity extends Activity {
             }
         }
 
-        File bin = new File(usr, "bin");
-        File[] tools = bin.listFiles();
-        if (tools != null) {
-            for (File tool : tools) {
-                if (tool.isFile()) tool.setExecutable(true, false);
-            }
-        }
-        if (!clang.isFile() || !lld.isFile()) {
+        if (!resourceRoot.isDirectory() || !sysrootInclude.isDirectory()) {
             deleteRecursive(installRoot);
-            throw new IOException("ARMv7 Clang/LLD files are missing from the packaged toolchain");
+            throw new IOException("ARMv7 Clang resources or NDK sysroot are missing from the packaged toolchain");
         }
 
         try (FileOutputStream markerOut = new FileOutputStream(marker)) {
@@ -274,26 +270,19 @@ public class MainActivity extends Activity {
         }
         if (resourceDir == null) throw new IOException("Clang builtin headers are missing");
 
-        File binDir = new File(getFilesDir(), "bin");
-        if (!binDir.exists() && !binDir.mkdirs()) throw new IOException("Cannot create compiler wrapper directory");
-        File wrapper = new File(binDir, "kix-clang");
-        String root = toolchainRoot.getAbsolutePath();
-        String script =
-                "#!/system/bin/sh\n" +
-                "ROOT='" + root.replace("'", "'\\''") + "'\n" +
-                "export LD_LIBRARY_PATH=\"$ROOT/lib:${LD_LIBRARY_PATH:-}\"\n" +
-                "export PATH=\"$ROOT/bin:${PATH:-}\"\n" +
-                "for arg in \"$@\"; do [ \"$arg\" = \"-c\" ] && COMPILE_ONLY=1; done\n" +
-                "if [ -z \"${COMPILE_ONLY:-}\" ]; then set -- -shared -fPIC \"$@\"; fi\n" +
-                "exec \"$ROOT/bin/clang\" --target=armv7a-linux-androideabi23 " +
-                "--sysroot=\"$ROOT/ndk-sysroot\" -resource-dir=\"$ROOT/lib/clang/" +
-                resourceDir.getName() + "\" -B\"$ROOT/bin\" -fuse-ld=lld \"$@\"\n";
-        try (FileOutputStream out = new FileOutputStream(wrapper)) {
-            out.write(script.getBytes("UTF-8"));
+        File nativeDir = new File(getApplicationInfo().nativeLibraryDir);
+        File launcher = new File(nativeDir, "libkix_clang.so");
+        File clangBinary = new File(nativeDir, "libkix_clang_bin.so");
+        File lldBinary = new File(nativeDir, "libkix_lld_bin.so");
+        if (!launcher.isFile() || !clangBinary.isFile() || !lldBinary.isFile()) {
+            throw new IOException("APK-native ARMv7 Clang/LLD launchers were not installed");
         }
-        wrapper.setReadable(true, false);
-        wrapper.setExecutable(true, true);
-        return wrapper;
+        if (!launcher.canExecute() || !clangBinary.canExecute() || !lldBinary.canExecute()) {
+            throw new IOException("Android did not mark the packaged ARMv7 toolchain as executable");
+        }
+
+        clangResourceVersion = resourceDir.getName();
+        return launcher;
     }
 
     private void runKix() {
@@ -331,7 +320,9 @@ public class MainActivity extends Activity {
                         executable.getAbsolutePath(),
                         llvmFile.getAbsolutePath(),
                         clangWrapper.getAbsolutePath(),
-                        toolchain.getAbsolutePath());
+                        toolchain.getAbsolutePath(),
+                        getApplicationInfo().nativeLibraryDir,
+                        clangResourceVersion);
 
                 if (buildResult == null || !buildResult.startsWith("OK\n")) {
                     showRunResult("Compilation failed\n\n" + (buildResult == null ? "Native compiler returned no result." : buildResult),
