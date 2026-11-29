@@ -364,17 +364,17 @@ public class MainActivity extends Activity {
                         clangResourceVersion);
 
                 if (buildResult == null || !buildResult.startsWith("OK\n")) {
-                    StringBuilder diagnostic = new StringBuilder("Compilation failed\\n\\n");
+                    StringBuilder diagnostic = new StringBuilder("Compilation failed\n\n");
                     diagnostic.append(buildResult == null ? "Native compiler returned no result." : buildResult);
-                    diagnostic.append("\\n\\n--- Build context ---\\nSource: ").append(sourceFile.getAbsolutePath());
-                    diagnostic.append("\\nClang: ").append(clangWrapper.getAbsolutePath());
-                    diagnostic.append("\\nTarget: armv7a-linux-androideabi23");
+                    diagnostic.append("\n\n--- Build context ---\nSource: ").append(sourceFile.getAbsolutePath());
+                    diagnostic.append("\nClang: ").append(clangWrapper.getAbsolutePath());
+                    diagnostic.append("\nTarget: armv7a-linux-androideabi23");
                     if (llvmFile.isFile()) {
                         String ir = readText(llvmFile);
-                        diagnostic.append("\\n\\n--- LLVM IR (first 12000 chars) ---\\n");
+                        diagnostic.append("\n\n--- LLVM IR (first 12000 chars) ---\n");
                         diagnostic.append(ir.substring(0, Math.min(ir.length(), 12000)));
                     } else {
-                        diagnostic.append("\\nLLVM IR was not generated.");
+                        diagnostic.append("\nLLVM IR was not generated.");
                     }
                     showRunResult(diagnostic.toString(), "Compilation failed");
                     return;
