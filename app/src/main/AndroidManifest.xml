@@ -4,6 +4,7 @@
         android:label="KIX Editor"
         android:theme="@android:style/Theme.Material.NoActionBar"
         android:usesCleartextTraffic="false">
+        <activity android:name=".InputActivity" android:exported="false" />
         <activity
             android:name=".OutputActivity"
             android:exported="false" />
