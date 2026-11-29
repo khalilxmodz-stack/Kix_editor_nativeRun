@@ -37,29 +37,35 @@ Java_dev_kix_editor_MainActivity_nativeBuild(
         jstring outputPathValue,
         jstring llvmPathValue,
         jstring clangPathValue,
-        jstring toolchainRootValue) {
+        jstring toolchainRootValue,
+        jstring nativeLibraryDirValue,
+        jstring resourceVersionValue) {
     try {
         const std::string sourcePath = fromJava(env, sourcePathValue);
         const std::string outputPath = fromJava(env, outputPathValue);
         const std::string llvmPath = fromJava(env, llvmPathValue);
         const std::string clangPath = fromJava(env, clangPathValue);
         const std::string toolchainRoot = fromJava(env, toolchainRootValue);
+        const std::string nativeLibraryDir = fromJava(env, nativeLibraryDirValue);
+        const std::string resourceVersion = fromJava(env, resourceVersionValue);
 
         if (sourcePath.empty() || outputPath.empty() || clangPath.empty() ||
-            toolchainRoot.empty()) {
+            toolchainRoot.empty() || nativeLibraryDir.empty() || resourceVersion.empty()) {
             return toJava(env, "ERROR\nMissing compiler path or source/output path.");
         }
 
         const std::string libraryPath = toolchainRoot + "/lib";
-        const std::string binaryPath = toolchainRoot + "/bin";
         const char* oldLibraryPath = std::getenv("LD_LIBRARY_PATH");
         const char* oldPath = std::getenv("PATH");
         const std::string mergedLibraryPath =
                 libraryPath + (oldLibraryPath && *oldLibraryPath ? ":" + std::string(oldLibraryPath) : "");
         const std::string mergedPath =
-                binaryPath + (oldPath && *oldPath ? ":" + std::string(oldPath) : "");
+                nativeLibraryDir + (oldPath && *oldPath ? ":" + std::string(oldPath) : "");
         setenv("LD_LIBRARY_PATH", mergedLibraryPath.c_str(), 1);
         setenv("PATH", mergedPath.c_str(), 1);
+        setenv("KIX_TOOLCHAIN_ROOT", toolchainRoot.c_str(), 1);
+        setenv("KIX_NATIVE_LIB_DIR", nativeLibraryDir.c_str(), 1);
+        setenv("KIX_CLANG_RESOURCE_VERSION", resourceVersion.c_str(), 1);
 
         kx::BuildRequest request;
         request.sourcePath = sourcePath;
