@@ -80,6 +80,16 @@ jobs:
           test -s app/src/main/java/dev/kix/editor/SplashActivity.java
           test -s logo.svg
           grep -F 'symbol' README.md
+          grep -F 'android:name=".BasicKixActivity"' app/src/main/AndroidManifest.xml
+          grep -F 'setHorizontallyScrolling(true)' app/src/main/java/dev/kix/editor/MainActivity.java
+          grep -F 'setMaxLines(Integer.MAX_VALUE)' app/src/main/java/dev/kix/editor/MainActivity.java
+          grep -F 'applyAutomaticIndent' app/src/main/java/dev/kix/editor/MainActivity.java
+          grep -F 'About KIX Editor' app/src/main/java/dev/kix/editor/MainActivity.java
+          grep -F 'Made by khalilxmodz' app/src/main/java/dev/kix/editor/MainActivity.java
+          grep -F 'basicKIX' app/src/main/java/dev/kix/editor/MainActivity.java
+          grep -F '"ptr"' app/src/main/java/dev/kix/editor/MainActivity.java
+          grep -F '"puts"' app/src/main/java/dev/kix/editor/BasicKixActivity.java
+          grep -F '"i32"' app/src/main/java/dev/kix/editor/BasicKixActivity.java
 
       - name: Upload ARMv7 binaries, LLVM toolchain, and APK
         uses: actions/upload-artifact@v4
