@@ -2,9 +2,20 @@ package dev.kix.editor;
 
 import android.app.Activity;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.Message;
+import android.os.Messenger;
+import android.os.IBinder;
+import android.content.ComponentName;
+import android.content.ServiceConnection;
+import android.os.RemoteException;
 import android.content.Intent;
 import android.graphics.Color;
 import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
+import android.graphics.Rect;
+import android.view.WindowManager;
 import android.text.Editable;
 import android.text.TextWatcher;
 import android.text.Spannable;
@@ -41,10 +52,13 @@ public class MainActivity extends Activity {
             String nativeLibraryDir,
             String resourceVersion);
 
-    private static native String nativeRun(
-            String libraryPath,
-            String stdinPath,
-            String outputPath);
+    private static final int RUNNER_TIMEOUT_MS = 10000;
+    private final Handler runnerHandler = new Handler(Looper.getMainLooper());
+    private Messenger runnerMessenger;
+    private ServiceConnection runnerConnection;
+    private boolean runnerBound;
+    private boolean runnerFinished = true;
+    private Runnable runnerTimeout;
 
     private String clangResourceVersion;
     private EditText editor;
@@ -64,7 +78,10 @@ public class MainActivity extends Activity {
         "void","bool","char","str","string","i8","i16","i32","i64","u8","u16","u32","u64",
         "f32","f64","int","float","double",
         "puts","printf","scanf","strlen","strcmp","malloc","free","fgets","fopen",
-        "fread","fwrite","fseeko","ftello","fclose","memcpy","main"
+        "fread","fwrite","fseeko","ftello","fclose","memcpy","main",
+        "print","println","input","getchar","read_int","read_line","atoi","atof",
+        "abs","sqrt","pow","sin","cos","tan","floor","ceil","round",
+        "memset","memcmp","strcpy","strcat","strchr","strstr","exit"
     };
     private final String sample =
         "extern fn puts(str text) -> i32;\n\n" +
@@ -188,7 +205,14 @@ public class MainActivity extends Activity {
         if("Light".equals(editorTheme)){bg=Color.rgb(248,249,252);fg=Color.rgb(35,40,50);hint=Color.GRAY;}
         else if("Monokai".equals(editorTheme)){bg=Color.rgb(39,40,34);fg=Color.rgb(248,248,242);hint=Color.GRAY;}
         else {bg=Color.rgb(22,29,42);fg=Color.rgb(225,232,242);hint=Color.GRAY;}
-        editor.setBackgroundColor(bg);editor.setTextColor(fg);editor.setHintTextColor(hint);
+        GradientDrawable editorSurface = new GradientDrawable();
+        editorSurface.setColor(bg);
+        editorSurface.setCornerRadius(dp(12));
+        editorSurface.setStroke(dp(1), "Light".equals(editorTheme)
+                ? Color.rgb(215,220,230) : Color.rgb(48,61,82));
+        editor.setBackground(editorSurface);
+        editor.setTextColor(fg);
+        editor.setHintTextColor(hint);
         if(status!=null)status.setTextColor("Light".equals(editorTheme)?Color.DKGRAY:Color.rgb(110,190,140));
         if(fileLabel!=null)fileLabel.setTextColor("Light".equals(editorTheme)?Color.DKGRAY:Color.LTGRAY);
     }
@@ -212,22 +236,85 @@ public class MainActivity extends Activity {
             }).setNegativeButton("Cancel",null).show();
     }
     private void setupCompletionPopup() {
-        completionList=new ListView(this);completionPopup=new PopupWindow(completionList,dp(190),dp(190),true);
-        completionPopup.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Color.rgb(30,38,52)));
-        completionPopup.setOutsideTouchable(true);
-        completionList.setOnItemClickListener((a,v,pos,id)->insertCompletion((String)completionList.getItemAtPosition(pos)));
+        completionList = new ListView(this);
+        completionList.setDivider(new android.graphics.drawable.ColorDrawable(Color.rgb(48,60,78)));
+        completionList.setDividerHeight(dp(1));
+        completionList.setPadding(dp(5), dp(5), dp(5), dp(5));
+        completionList.setBackgroundColor(Color.rgb(25, 33, 47));
+        completionPopup = new PopupWindow(completionList, dp(220), dp(220), false);
+        GradientDrawable surface = new GradientDrawable();
+        surface.setColor(Color.rgb(25, 33, 47));
+        surface.setCornerRadius(dp(12));
+        surface.setStroke(dp(1), Color.rgb(65, 88, 116));
+        completionPopup.setBackgroundDrawable(surface);
+        completionPopup.setFocusable(false);
+        completionPopup.setTouchable(true);
+        completionPopup.setOutsideTouchable(false);
+        completionPopup.setInputMethodMode(PopupWindow.INPUT_METHOD_NOT_NEEDED);
+        completionPopup.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING);
+        completionPopup.setElevation(dp(10));
+        completionList.setOnItemClickListener((a,v,pos,id) ->
+                insertCompletion((String) completionList.getItemAtPosition(pos)));
     }
+
     private void updateCompletions() {
-        if(completionPopup==null||!editor.hasFocus())return;int cursor=editor.getSelectionStart();
-        if(cursor<0||cursor>editor.length())return;String all=editor.getText().toString();int start=cursor;
-        while(start>0&&(Character.isLetterOrDigit(all.charAt(start-1))||all.charAt(start-1)=='_'))start--;
-        if(start==cursor){if(completionPopup.isShowing())completionPopup.dismiss();return;}
-        String prefix=all.substring(start,cursor);if(prefix.length()<2){if(completionPopup.isShowing())completionPopup.dismiss();return;}
-        java.util.ArrayList<String> found=new java.util.ArrayList<>();
-        for(String word:completions)if(word.startsWith(prefix)&&!word.equals(prefix))found.add(word);
-        if(found.isEmpty()){if(completionPopup.isShowing())completionPopup.dismiss();return;}
-        completionList.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_list_item_1,found));
-        if(!completionPopup.isShowing())try{completionPopup.showAsDropDown(editor,dp(12),-dp(210));}catch(Exception ignored){}
+        if (completionPopup == null || !editor.hasFocus()) return;
+        int cursor = editor.getSelectionStart();
+        if (cursor < 0 || cursor > editor.length()) return;
+        String all = editor.getText().toString();
+        int start = cursor;
+        while (start > 0 && (Character.isLetterOrDigit(all.charAt(start - 1))
+                || all.charAt(start - 1) == '_')) start--;
+        if (start == cursor) {
+            if (completionPopup.isShowing()) completionPopup.dismiss();
+            return;
+        }
+        String prefix = all.substring(start, cursor).toLowerCase(java.util.Locale.ROOT);
+        if (prefix.length() < 2) {
+            if (completionPopup.isShowing()) completionPopup.dismiss();
+            return;
+        }
+        java.util.ArrayList<String> found = new java.util.ArrayList<>();
+        for (String word : completions) {
+            if (word.toLowerCase(java.util.Locale.ROOT).startsWith(prefix)
+                    && !word.equalsIgnoreCase(prefix)) found.add(word);
+        }
+        if (found.isEmpty()) {
+            if (completionPopup.isShowing()) completionPopup.dismiss();
+            return;
+        }
+        completionList.setAdapter(new ArrayAdapter<String>(this, android.R.layout.simple_list_item_1, found) {
+            @Override public android.view.View getView(int position, android.view.View convertView,
+                                                       android.view.ViewGroup parent) {
+                TextView item = (TextView) (convertView instanceof TextView
+                        ? convertView : new TextView(MainActivity.this));
+                item.setText(getItem(position));
+                item.setTextColor(Color.rgb(220, 232, 248));
+                item.setTextSize(14);
+                item.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+                item.setGravity(Gravity.CENTER_VERTICAL);
+                item.setPadding(dp(12), dp(8), dp(12), dp(8));
+                item.setMinHeight(dp(42));
+                item.setBackgroundColor(Color.TRANSPARENT);
+                return item;
+            }
+        });
+        completionPopup.setHeight(dp(Math.min(found.size(), 7) * 44 + 10));
+        if (!completionPopup.isShowing()) {
+            try {
+                android.text.Layout layout = editor.getLayout();
+                int line = layout == null ? 0 : layout.getLineForOffset(cursor);
+                float horizontal = layout == null ? 0 : layout.getPrimaryHorizontal(cursor);
+                int x = editor.getPaddingLeft() + (int) horizontal - editor.getScrollX();
+                int y = editor.getPaddingTop()
+                        + (layout == null ? 0 : layout.getLineBottom(line))
+                        - editor.getHeight() - editor.getScrollY() + dp(4);
+                completionPopup.showAsDropDown(editor, Math.max(0, x), y);
+            } catch (Exception ignored) {
+                try { completionPopup.showAsDropDown(editor, dp(8), -dp(180)); }
+                catch (Exception ignoredAgain) {}
+            }
+        }
     }
     private void insertCompletion(String word) {
         int cursor=editor.getSelectionStart();String all=editor.getText().toString();int start=cursor;
@@ -399,7 +486,7 @@ public class MainActivity extends Activity {
     private void runKix() {
         if (runButton != null && !runButton.isEnabled()) return;
         final String source = editor.getText().toString();
-        if (source.matches("(?s).*\\\\b(scanf|fgets|getchar|read_int|read_line|input)\\\\s*\\\\(.*")) {
+        if (source.matches("(?s).*\\b(scanf|fgets|getchar|read_int|read_line|input)\\s*\\(.*")) {
             Intent ask = new Intent(this, InputActivity.class);
             ask.putExtra(InputActivity.EXTRA_SOURCE, source);
             startActivityForResult(ask, REQUEST_PROGRAM_INPUT);
@@ -485,21 +572,8 @@ public class MainActivity extends Activity {
                 executable.setReadable(true, false);
                 executable.setWritable(false, false);
                 File logFile = new File(work, "kix-output.txt");
-                String runResult = nativeRun(
-                        executable.getAbsolutePath(),
-                        stdinFile.getAbsolutePath(),
-                        logFile.getAbsolutePath());
                 executable.setWritable(true, true);
-                if (runResult == null || !runResult.startsWith("OK\n")) {
-                    showRunResult("Native execution failed\n\n" +
-                            (runResult == null ? "JNI runner returned no result." : runResult),
-                            "Program execution failed");
-                    return;
-                }
-                String runLog = readText(logFile);
-                String message = (runLog.isEmpty() ? "(no output)" : runLog) +
-                        "\n\n" + runResult.substring(3);
-                showRunResult(message, "Compiled and executed on Android ARMv7");
+                runInIsolatedProcess(executable, stdinFile, logFile);
             } catch (Exception ex) {
                 showRunResult("Run error: " + ex.getMessage(), "Run failed");
             }
@@ -509,6 +583,102 @@ public class MainActivity extends Activity {
         intent.putExtra(OutputActivity.EXTRA_OUTPUT, "KIX compiler and LLVM backend are preparing…");
         intent.putExtra(OutputActivity.EXTRA_STATUS, "Starting");
         startActivity(intent);
+    }
+
+    private void runInIsolatedProcess(File executable, File stdinFile, File outputFile) {
+        runOnUiThread(() -> {
+            if (runnerBound) {
+                showRunResult("Another KIX program is already running.", "Runner busy");
+                return;
+            }
+            runnerFinished = false;
+            OutputActivity.setStopAction(() -> cancelIsolatedRunner("Execution cancelled by user."));
+            Intent intent = new Intent(MainActivity.this, RunnerService.class);
+            ServiceConnection connection = new ServiceConnection() {
+                @Override public void onServiceConnected(ComponentName name, IBinder binder) {
+                    if (runnerFinished) return;
+                    runnerMessenger = new Messenger(binder);
+                    runnerHandler.removeCallbacks(runnerTimeout);
+                    Message request = Message.obtain(null, RunnerService.MSG_RUN);
+                    Bundle data = new Bundle();
+                    data.putString(RunnerService.EXTRA_LIBRARY, executable.getAbsolutePath());
+                    data.putString(RunnerService.EXTRA_STDIN, stdinFile.getAbsolutePath());
+                    data.putString(RunnerService.EXTRA_OUTPUT, outputFile.getAbsolutePath());
+                    request.setData(data);
+                    request.replyTo = new Messenger(new Handler(Looper.getMainLooper()) {
+                        @Override public void handleMessage(Message response) {
+                            if (response.what != RunnerService.MSG_RESULT || runnerFinished) return;
+                            Bundle result = response.getData();
+                            String runStatus = result.getString(RunnerService.EXTRA_RESULT, "ERROR\nRunner returned no status.");
+                            String programOutput = result.getString(RunnerService.EXTRA_PROGRAM_OUTPUT, "");
+                            if (runStatus.startsWith("OK\n")) {
+                                String message = (programOutput.isEmpty() ? "(no output)" : programOutput)
+                                        + "\n\n" + runStatus.substring(3);
+                                completeIsolatedRunner(message, "Compiled and executed in isolated ARMv7 process");
+                            } else {
+                                completeIsolatedRunner("Native execution failed\n\n" + runStatus,
+                                        "Program execution failed");
+                            }
+                        }
+                    });
+                    try {
+                        runnerMessenger.send(request);
+                        runnerTimeout = () -> cancelIsolatedRunner(
+                                "Execution timed out after " + (RUNNER_TIMEOUT_MS / 1000) + " seconds.");
+                        runnerHandler.postDelayed(runnerTimeout, RUNNER_TIMEOUT_MS);
+                    } catch (RemoteException error) {
+                        completeIsolatedRunner("Cannot start isolated runner: " + error.getMessage(),
+                                "Runner connection failed");
+                    }
+                }
+
+                @Override public void onServiceDisconnected(ComponentName name) {
+                    runnerMessenger = null;
+                    if (!runnerFinished) {
+                        completeIsolatedRunner(
+                                "The KIX runner process terminated unexpectedly. The editor remains safe. "
+                                        + "This can happen after llvm.trap, segfault, or exit().",
+                                "Runner process crashed");
+                    }
+                }
+            };
+            runnerConnection = connection;
+            runnerBound = bindService(intent, connection, Context.BIND_AUTO_CREATE);
+            if (!runnerBound) {
+                completeIsolatedRunner("Android could not start the isolated KIX runner service.",
+                        "Runner unavailable");
+                return;
+            }
+            runnerTimeout = () -> cancelIsolatedRunner("The isolated runner did not start in time.");
+            runnerHandler.postDelayed(runnerTimeout, 15000);
+            OutputActivity.update("Running program in a separate Android process…",
+                    "Execution limit: 10 seconds");
+        });
+    }
+
+    private void cancelIsolatedRunner(String reason) {
+        if (runnerFinished) return;
+        if (runnerMessenger != null) {
+            try {
+                runnerMessenger.send(Message.obtain(null, RunnerService.MSG_CANCEL));
+            } catch (RemoteException ignored) {}
+        }
+        completeIsolatedRunner(reason, reason.startsWith("Execution timed out")
+                ? "Execution timed out" : "Execution cancelled");
+    }
+
+    private void completeIsolatedRunner(String message, String state) {
+        if (runnerFinished) return;
+        runnerFinished = true;
+        if (runnerTimeout != null) runnerHandler.removeCallbacks(runnerTimeout);
+        OutputActivity.setStopAction(null);
+        if (runnerBound && runnerConnection != null) {
+            try { unbindService(runnerConnection); } catch (IllegalArgumentException ignored) {}
+        }
+        runnerBound = false;
+        runnerMessenger = null;
+        runnerConnection = null;
+        showRunResult(message, state);
     }
 
     private String readText(File file) throws IOException {
