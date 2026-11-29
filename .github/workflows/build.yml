@@ -57,6 +57,10 @@ jobs:
           APK="app/build/outputs/apk/debug/app-debug.apk"
           test -f "$APK"
           unzip -l "$APK" | grep -E 'lib/armeabi-v7a/libkix_jni.so'
+          unzip -l "$APK" | grep -E 'lib/armeabi-v7a/libkix_clang.so'
+          unzip -l "$APK" | grep -E 'lib/armeabi-v7a/libkix_clang_bin.so'
+          unzip -l "$APK" | grep -E 'lib/armeabi-v7a/libkix_lld_bin.so'
+          unzip -l "$APK" | grep -E 'lib/armeabi-v7a/libkix_lld_elf.so'
           unzip -l "$APK" | grep -F 'assets/kix-toolchain-armv7.zip'
           unzip -l "$APK" | grep -F 'classes.dex'
 
