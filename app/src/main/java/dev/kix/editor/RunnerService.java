@@ -67,7 +67,7 @@ public class RunnerService extends Service {
                     response.setData(payload);
                     try { reply.send(response); } catch (RemoteException ignored) {}
                 }
-                stopSelf();
+                RunnerService.this.stopSelf();
             }, "KIX-native-program").start();
         }
     });
