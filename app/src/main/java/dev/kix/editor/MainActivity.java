@@ -11,18 +11,32 @@ import android.text.style.ForegroundColorSpan;
 import android.view.Gravity;
 import android.view.inputmethod.InputMethodManager;
 import android.content.Context;
+import android.content.res.AssetManager;
 import android.widget.*;
 import java.io.*;
 import java.util.regex.*;
 import java.util.concurrent.TimeUnit;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipInputStream;
 
 public class MainActivity extends Activity {
+    static {
+        System.loadLibrary("kix_jni");
+    }
+
+    private static native String nativeBuild(
+            String sourcePath,
+            String outputPath,
+            String llvmPath,
+            String clangPath,
+            String toolchainRoot);
+
     private EditText editor, stdin;
     private TextView output, fileLabel, status;
     private final String sample =
         "extern fn puts(str text) -> i32;\n\n" +
         "fn main() -> i32 {\n" +
-        "    puts(\"Hello from KIX Editor!\");\n" +
+        "    puts(\"Hello from KIX Editor on Android ARMv7!\");\n" +
         "    return 0;\n" +
         "}\n";
 
@@ -96,10 +110,10 @@ public class MainActivity extends Activity {
         stdin.setBackgroundColor(Color.rgb(22,29,42));
         root.addView(stdin, new LinearLayout.LayoutParams(-1, dp(44)));
 
-        status = text("Ready • KIX source editor", 11, Color.rgb(110,190,140));
+        status = text("Ready • KIX v0.48.2 ARMv7 compiler", 11, Color.rgb(110,190,140));
         status.setPadding(0, dp(7), 0, dp(3)); root.addView(status);
         root.addView(text("OUTPUT", 12, Color.rgb(150,190,220)));
-        output = text("Run your file to compile it.", 13, Color.rgb(215,225,235));
+        output = text("Run your file to compile and execute it on this device.", 13, Color.rgb(215,225,235));
         output.setTypeface(Typeface.MONOSPACE);
         output.setPadding(dp(10), dp(8), dp(10), dp(8));
         output.setBackgroundColor(Color.rgb(18,24,35));
@@ -127,7 +141,7 @@ public class MainActivity extends Activity {
         for (ForegroundColorSpan span : spans) e.removeSpan(span);
         colorMatches(e, "\"(?:\\\\.|[^\"\\\\])*\"|'(?:\\\\.|[^'\\\\])*'",
                 Color.rgb(206,145,120), 0);
-        colorMatches(e, "//[^\n]*|/\\*[\\s\\S]*?\\*/", Color.rgb(106,153,85), 0);
+        colorMatches(e, "//[^\\n]*|/\\*[\\s\\S]*?\\*/", Color.rgb(106,153,85), 0);
         colorMatches(e, "\\b(fn|extern|return|if|else|while|for|break|continue|switch|case|default|struct|enum|typedef|const|static|sizeof|import|module|as|true|false|null|and|or|not)\\b",
                 Color.rgb(198,120,221), 0);
         colorMatches(e, "\\b(void|bool|char|str|string|i8|i16|i32|i64|u8|u16|u32|u64|f32|f64|int|float|double)\\b",
@@ -169,14 +183,115 @@ public class MainActivity extends Activity {
         } catch (Exception e) { status.setText("Open error: " + e.getMessage()); }
     }
 
-    private void runKix() {
-        File compiler = new File(getFilesDir(), "bin/kx");
-        if (!compiler.isFile()) {
-            output.setText("KIX compiler is not bundled in this APK.\\n\\nSyntax highlighting is active, but compiling all KIX programs needs the KIX 0.48.2 compiler built for Android (arm64-v8a) plus its LLVM runtime.\\n\\nThe compiler source/archive must be added before native Run can be completed.");
-            status.setText("Run unavailable • native compiler required");
-            return;
+    private File prepareToolchain() throws IOException {
+        File installRoot = new File(getFilesDir(), "kix-toolchain");
+        File usr = new File(installRoot, "usr");
+        File clang = new File(usr, "bin/clang");
+        File lld = new File(usr, "bin/ld.lld");
+        File marker = new File(installRoot, ".installed");
+
+        if (marker.isFile() && clang.isFile() && lld.isFile()) return usr;
+
+        deleteRecursive(installRoot);
+        if (!installRoot.mkdirs() && !installRoot.isDirectory()) {
+            throw new IOException("Cannot create private LLVM toolchain directory");
         }
+
+        File rootCanonical = installRoot.getCanonicalFile();
+        try (InputStream asset = getAssets().open("kix-toolchain-armv7.zip");
+             ZipInputStream zip = new ZipInputStream(new BufferedInputStream(asset))) {
+            ZipEntry entry;
+            byte[] buffer = new byte[16384];
+            while ((entry = zip.getNextEntry()) != null) {
+                String name = entry.getName();
+                if (!name.startsWith("usr/") || name.contains("../")) {
+                    zip.closeEntry();
+                    continue;
+                }
+                File destination = new File(installRoot, name);
+                String canonical = destination.getCanonicalPath();
+                if (!canonical.startsWith(rootCanonical.getPath() + File.separator)) {
+                    throw new IOException("Unsafe LLVM toolchain archive entry");
+                }
+                if (entry.isDirectory()) {
+                    if (!destination.mkdirs() && !destination.isDirectory()) {
+                        throw new IOException("Cannot create " + destination.getName());
+                    }
+                } else {
+                    File parent = destination.getParentFile();
+                    if (parent != null && !parent.mkdirs() && !parent.isDirectory()) {
+                        throw new IOException("Cannot create toolchain directory");
+                    }
+                    try (FileOutputStream out = new FileOutputStream(destination)) {
+                        int count;
+                        while ((count = zip.read(buffer)) != -1) out.write(buffer, 0, count);
+                    }
+                    destination.setReadable(true, false);
+                }
+                zip.closeEntry();
+            }
+        }
+
+        File bin = new File(usr, "bin");
+        File[] tools = bin.listFiles();
+        if (tools != null) {
+            for (File tool : tools) {
+                if (tool.isFile()) tool.setExecutable(true, false);
+            }
+        }
+        if (!clang.isFile() || !lld.isFile()) {
+            deleteRecursive(installRoot);
+            throw new IOException("ARMv7 Clang/LLD files are missing from the packaged toolchain");
+        }
+
+        try (FileOutputStream markerOut = new FileOutputStream(marker)) {
+            markerOut.write("KIX LLVM ARMv7 toolchain installed".getBytes("UTF-8"));
+        }
+        return usr;
+    }
+
+    private void deleteRecursive(File file) {
+        if (file == null || !file.exists()) return;
+        File[] children = file.listFiles();
+        if (children != null) for (File child : children) deleteRecursive(child);
+        file.delete();
+    }
+
+    private File createClangWrapper(File toolchainRoot) throws IOException {
+        File resourceRoot = new File(toolchainRoot, "lib/clang");
+        File[] versions = resourceRoot.listFiles(File::isDirectory);
+        if (versions == null || versions.length == 0) {
+            throw new IOException("Clang resource headers are missing");
+        }
+        File resourceDir = null;
+        for (File version : versions) {
+            if (new File(version, "include/stddef.h").isFile()) resourceDir = version;
+        }
+        if (resourceDir == null) throw new IOException("Clang builtin headers are missing");
+
+        File binDir = new File(getFilesDir(), "bin");
+        if (!binDir.exists() && !binDir.mkdirs()) throw new IOException("Cannot create compiler wrapper directory");
+        File wrapper = new File(binDir, "kix-clang");
+        String root = toolchainRoot.getAbsolutePath();
+        String script =
+                "#!/system/bin/sh\n" +
+                "ROOT='" + root.replace("'", "'\\''") + "'\n" +
+                "export LD_LIBRARY_PATH=\"$ROOT/lib:${LD_LIBRARY_PATH:-}\"\n" +
+                "export PATH=\"$ROOT/bin:${PATH:-}\"\n" +
+                "exec \"$ROOT/bin/clang\" --target=armv7a-linux-androideabi23 " +
+                "--sysroot=\"$ROOT\" -resource-dir=\"$ROOT/lib/clang/" +
+                resourceDir.getName() + "\" -B\"$ROOT/bin\" -fuse-ld=lld -fPIE -pie \"$@\"\n";
+        try (FileOutputStream out = new FileOutputStream(wrapper)) {
+            out.write(script.getBytes("UTF-8"));
+        }
+        wrapper.setReadable(true, false);
+        wrapper.setExecutable(true, true);
+        return wrapper;
+    }
+
+    private void runKix() {
         final String source = editor.getText().toString();
+        final String inputText = stdin.getText().toString();
         new Thread(() -> {
             try {
                 File work = new File(getFilesDir(), "project");
@@ -187,31 +302,43 @@ public class MainActivity extends Activity {
                 }
                 File stdinFile = new File(work, "stdin.txt");
                 try (FileOutputStream out = new FileOutputStream(stdinFile)) {
-                    out.write(stdin.getText().toString().getBytes("UTF-8"));
+                    out.write(inputText.getBytes("UTF-8"));
                 }
-                File logFile = new File(work, "kix-output.txt");
+
+                runOnUiThread(() -> {
+                    status.setText("Preparing Android ARMv7 LLVM toolchain…");
+                    output.setText("Installing the bundled compiler on first run…");
+                });
+                File toolchain = prepareToolchain();
+                File clangWrapper = createClangWrapper(toolchain);
                 File executable = new File(work, "main");
+                File llvmFile = new File(work, "main.ll");
                 if (executable.exists()) executable.delete();
-                Process compile = new ProcessBuilder(compiler.getAbsolutePath(),
-                        sourceFile.getAbsolutePath(), "--direct-ir", "--verify-llvm", "-O0")
-                        .directory(work).redirectErrorStream(true)
-                        .redirectInput(stdinFile).redirectOutput(logFile).start();
-                if (!compile.waitFor(45, TimeUnit.SECONDS)) {
-                    compile.destroyForcibly();
-                    throw new IOException("Compilation timed out after 45 seconds");
-                }
-                String compileLog = readText(logFile);
-                if (compile.exitValue() != 0) {
-                    showRunResult("Compilation failed (exit " + compile.exitValue() + ")\\n\\n" + compileLog,
+
+                runOnUiThread(() -> {
+                    status.setText("KIX frontend + LLVM ARMv7 backend compiling…");
+                    output.setText("Generating and verifying LLVM IR, then linking an Android ARMv7 executable…");
+                });
+                String buildResult = nativeBuild(
+                        sourceFile.getAbsolutePath(),
+                        executable.getAbsolutePath(),
+                        llvmFile.getAbsolutePath(),
+                        clangWrapper.getAbsolutePath(),
+                        toolchain.getAbsolutePath());
+
+                if (buildResult == null || !buildResult.startsWith("OK\n")) {
+                    showRunResult("Compilation failed\n\n" + (buildResult == null ? "Native compiler returned no result." : buildResult),
                             "Compilation failed");
                     return;
                 }
                 if (!executable.isFile()) {
-                    showRunResult("Compiler succeeded but did not create the expected executable 'main'.\\n\\n" + compileLog,
+                    showRunResult("LLVM backend reported success but did not create the executable.\n\n" + buildResult,
                             "Executable not found");
                     return;
                 }
+
                 executable.setExecutable(true, true);
+                File logFile = new File(work, "kix-output.txt");
                 Process run = new ProcessBuilder(executable.getAbsolutePath())
                         .directory(work).redirectErrorStream(true)
                         .redirectInput(stdinFile).redirectOutput(logFile).start();
@@ -220,15 +347,16 @@ public class MainActivity extends Activity {
                     throw new IOException("Program timed out after 30 seconds");
                 }
                 String runLog = readText(logFile);
-                showRunResult(runLog + (runLog.isEmpty() ? "(no output)" : "") +
-                        "\\n\\n[exit code: " + run.exitValue() + "]",
-                        run.exitValue() == 0 ? "Program finished" : "Program exited with errors");
+                String message = (runLog.isEmpty() ? "(no output)" : runLog) +
+                        "\n\n[exit code: " + run.exitValue() + "]";
+                showRunResult(message,
+                        run.exitValue() == 0 ? "Compiled and executed on Android ARMv7" : "Program exited with errors");
             } catch (Exception ex) {
                 showRunResult("Run error: " + ex.getMessage(), "Run failed");
             }
         }).start();
-        status.setText("Compiling KIX source…");
-        output.setText("Compiling with KIX compiler…");
+        status.setText("Starting native KIX compiler…");
+        output.setText("KIX compiler and LLVM backend are preparing…");
     }
 
     private String readText(File file) throws IOException {
