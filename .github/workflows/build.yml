@@ -44,7 +44,7 @@ jobs:
           sudo apt-get install -y clang llvm lld binutils unzip xz-utils dpkg-dev
 
       - name: Package Android ARMv7 Clang and LLVM runtime
-        run: bash scripts/package-android-toolchain.sh
+        run: ANDROID_NDK_ROOT="$ANDROID_HOME/ndk/27.2.12479018" bash scripts/package-android-toolchain.sh
 
       - name: Build and test KIX for Android ARMv7
         run: bash scripts/build-armv7.sh
