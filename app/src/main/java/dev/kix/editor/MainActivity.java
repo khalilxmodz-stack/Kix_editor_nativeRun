@@ -195,8 +195,14 @@ public class MainActivity extends Activity {
         File resourceRoot = new File(usr, "lib/clang");
         File sysrootInclude = new File(usr, "ndk-sysroot/usr/include");
         File marker = new File(installRoot, ".installed");
+        File unwindArchive = new File(usr, "lib/libunwind.a");
+        File atomicArchive = new File(usr, "lib/libatomic.a");
 
-        if (marker.isFile() && resourceRoot.isDirectory() && sysrootInclude.isDirectory()) {
+        // Re-extract after an app update if an older installed toolchain does
+        // not yet contain the ARMv7 static runtime archives required by LLD.
+        if (marker.isFile() && resourceRoot.isDirectory() && sysrootInclude.isDirectory()
+                && unwindArchive.isFile() && unwindArchive.length() > 0
+                && atomicArchive.isFile() && atomicArchive.length() > 0) {
             installNativeLibraryAliases(usr);
             return usr;
         }
