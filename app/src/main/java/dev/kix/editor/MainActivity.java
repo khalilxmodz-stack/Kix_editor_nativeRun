@@ -2,6 +2,7 @@ package dev.kix.editor;
 
 import android.app.Activity;
 import android.os.Bundle;
+import android.content.Intent;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.text.Editable;
@@ -42,7 +43,7 @@ public class MainActivity extends Activity {
 
     private String clangResourceVersion;
     private EditText editor, stdin;
-    private TextView output, fileLabel, status;
+    private TextView fileLabel, status;
     private final String sample =
         "extern fn puts(str text) -> i32;\n\n" +
         "fn main() -> i32 {\n" +
@@ -97,7 +98,7 @@ public class MainActivity extends Activity {
         editor.setTextColor(Color.rgb(225,232,242));
         editor.setHintTextColor(Color.GRAY);
         editor.setHint("Write KIX code here...");
-        editor.setTextSize(14);
+        editor.setTextSize(16);
         editor.setTypeface(Typeface.MONOSPACE);
         editor.setGravity(Gravity.TOP | Gravity.START);
         editor.setPadding(dp(12), dp(12), dp(12), dp(12));
@@ -122,12 +123,6 @@ public class MainActivity extends Activity {
 
         status = text("Ready • KIX v0.48.2 ARMv7 compiler", 11, Color.rgb(110,190,140));
         status.setPadding(0, dp(7), 0, dp(3)); root.addView(status);
-        root.addView(text("OUTPUT", 12, Color.rgb(150,190,220)));
-        output = text("Run your file to compile and execute it on this device.", 13, Color.rgb(215,225,235));
-        output.setTypeface(Typeface.MONOSPACE);
-        output.setPadding(dp(10), dp(8), dp(10), dp(8));
-        output.setBackgroundColor(Color.rgb(18,24,35));
-        root.addView(output, new LinearLayout.LayoutParams(-1, dp(104)));
 
         editor.addTextChangedListener(new TextWatcher() {
             public void beforeTextChanged(CharSequence s,int st,int c,int a) {}
@@ -342,17 +337,22 @@ public class MainActivity extends Activity {
 
                 runOnUiThread(() -> {
                     status.setText("Preparing Android ARMv7 LLVM toolchain…");
-                    output.setText("Installing the bundled compiler on first run…");
+                    OutputActivity.update("Installing the bundled compiler on first run…", "Preparing toolchain");
                 });
                 File toolchain = prepareToolchain();
                 File clangWrapper = createClangWrapper(toolchain);
                 File executable = new File(work, "main.so");
                 File llvmFile = new File(work, "main.ll");
-                if (executable.exists()) executable.delete();
+                if (executable.exists() && !executable.delete()) throw new IOException("Cannot remove previous build output");
+                if (llvmFile.exists() && !llvmFile.delete()) throw new IOException("Cannot remove previous LLVM IR");
+                if (source.trim().isEmpty()) {
+                    showRunResult("The source file is empty. Write KIX code before pressing Run.", "Compilation stopped");
+                    return;
+                }
 
                 runOnUiThread(() -> {
                     status.setText("KIX frontend + LLVM ARMv7 backend compiling…");
-                    output.setText("Generating and verifying LLVM IR, then linking an Android ARMv7 shared program library…");
+                    OutputActivity.update("Generating and verifying LLVM IR, then linking an Android ARMv7 shared program library…", "Compiling");
                 });
                 String buildResult = nativeBuild(
                         sourceFile.getAbsolutePath(),
@@ -364,8 +364,19 @@ public class MainActivity extends Activity {
                         clangResourceVersion);
 
                 if (buildResult == null || !buildResult.startsWith("OK\n")) {
-                    showRunResult("Compilation failed\n\n" + (buildResult == null ? "Native compiler returned no result." : buildResult),
-                            "Compilation failed");
+                    StringBuilder diagnostic = new StringBuilder("Compilation failed\\n\\n");
+                    diagnostic.append(buildResult == null ? "Native compiler returned no result." : buildResult);
+                    diagnostic.append("\\n\\n--- Build context ---\\nSource: ").append(sourceFile.getAbsolutePath());
+                    diagnostic.append("\\nClang: ").append(clangWrapper.getAbsolutePath());
+                    diagnostic.append("\\nTarget: armv7a-linux-androideabi23");
+                    if (llvmFile.isFile()) {
+                        String ir = readText(llvmFile);
+                        diagnostic.append("\\n\\n--- LLVM IR (first 12000 chars) ---\\n");
+                        diagnostic.append(ir.substring(0, Math.min(ir.length(), 12000)));
+                    } else {
+                        diagnostic.append("\\nLLVM IR was not generated.");
+                    }
+                    showRunResult(diagnostic.toString(), "Compilation failed");
                     return;
                 }
                 if (!executable.isFile()) {
@@ -398,7 +409,10 @@ public class MainActivity extends Activity {
             }
         }).start();
         status.setText("Starting native KIX compiler…");
-        output.setText("KIX compiler and LLVM backend are preparing…");
+        Intent intent = new Intent(this, OutputActivity.class);
+        intent.putExtra(OutputActivity.EXTRA_OUTPUT, "KIX compiler and LLVM backend are preparing…");
+        intent.putExtra(OutputActivity.EXTRA_STATUS, "Starting");
+        startActivity(intent);
     }
 
     private String readText(File file) throws IOException {
@@ -411,6 +425,9 @@ public class MainActivity extends Activity {
     }
 
     private void showRunResult(String message, String state) {
-        runOnUiThread(() -> { output.setText(message); status.setText(state); });
+        runOnUiThread(() -> {
+            status.setText(state);
+            OutputActivity.update(message, state);
+        });
     }
 }
