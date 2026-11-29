@@ -275,13 +275,15 @@ public class MainActivity extends Activity {
                 if (!target.isFile()) {
                     throw new IOException("APK-native LLVM dependency is missing: " + parts[1]);
                 }
-                if (link.exists()) continue;
+                try {
+                    Os.remove(link.getAbsolutePath());
+                } catch (ErrnoException ignored) {
+                    // The alias does not exist yet, or was already removed.
+                }
                 try {
                     Os.symlink(target.getAbsolutePath(), link.getAbsolutePath());
                 } catch (ErrnoException error) {
-                    if (!link.exists()) {
-                        throw new IOException("Cannot link LLVM dependency " + parts[0] + ": " + error.getMessage());
-                    }
+                    throw new IOException("Cannot link LLVM dependency " + parts[0] + ": " + error.getMessage());
                 }
             }
         }
