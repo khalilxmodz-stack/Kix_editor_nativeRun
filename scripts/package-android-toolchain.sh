@@ -200,7 +200,9 @@ with zipfile.ZipFile(asset_path, "w", compression=zipfile.ZIP_DEFLATED, compress
     root = prefix.parent
     for path in sorted(prefix.rglob("*")):
         relative = path.relative_to(root).as_posix()
-        if relative.startswith("usr/bin/") or relative.startswith("usr/include/") or ".so" in path.name:
+        if relative.startswith("usr/bin/") or relative.startswith("usr/include/"):
+            continue
+        if relative.startswith("usr/lib/") and relative.count("/") == 2 and ".so" in path.name:
             continue
         if path.is_dir():
             continue
