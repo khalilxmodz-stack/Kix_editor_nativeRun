@@ -38,7 +38,8 @@ android {
             keepDebugSymbols += [
                 '**/libkix_clang.so',
                 '**/libkix_clang_bin.so',
-                '**/libkix_lld_bin.so'
+                '**/libkix_lld_bin.so',
+                '**/libkix_lld_elf.so'
             ]
         }
     }
