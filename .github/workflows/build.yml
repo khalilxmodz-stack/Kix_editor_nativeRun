@@ -65,6 +65,11 @@ jobs:
           unzip -l "$APK" | grep -F 'lib/armeabi-v7a/libc++_shared.so'
           unzip -l "$APK" | grep -F 'assets/kix-toolchain-armv7.zip'
           unzip -l "$APK" | grep -F 'classes.dex'
+          unzip -p "$APK" AndroidManifest.xml >/dev/null
+          unzip -p "$APK" classes.dex | strings | grep -F 'dev/kix/editor/RunnerService'
+          grep -F 'android:process=":runner"' app/src/main/AndroidManifest.xml
+          grep -F 'setFocusable(false)' app/src/main/java/dev/kix/editor/MainActivity.java
+          grep -F 'RUNNER_TIMEOUT_MS = 10000' app/src/main/java/dev/kix/editor/MainActivity.java
 
       - name: Upload ARMv7 binaries, LLVM toolchain, and APK
         uses: actions/upload-artifact@v4
