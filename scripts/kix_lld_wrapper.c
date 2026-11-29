@@ -7,6 +7,10 @@
 #include <string.h>
 #include <unistd.h>
 
+#ifndef PATH_MAX
+#define PATH_MAX 4096
+#endif
+
 /* Keep LLD's argv[0] as "ld.lld" so its driver selects the ELF linker. */
 int main(int argc, char **argv) {
     const char *native_lib_dir = getenv("KIX_NATIVE_LIB_DIR");
