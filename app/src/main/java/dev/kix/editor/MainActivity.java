@@ -353,14 +353,14 @@ public class MainActivity extends Activity {
                         logFile.getAbsolutePath());
                 executable.setWritable(true, true);
                 if (runResult == null || !runResult.startsWith("OK\n")) {
-                    showRunResult("Native execution failed\\n\\n" +
+                    showRunResult("Native execution failed\n\n" +
                             (runResult == null ? "JNI runner returned no result." : runResult),
                             "Program execution failed");
                     return;
                 }
                 String runLog = readText(logFile);
                 String message = (runLog.isEmpty() ? "(no output)" : runLog) +
-                        "\\n\\n" + runResult.substring(3);
+                        "\n\n" + runResult.substring(3);
                 showRunResult(message, "Compiled and executed on Android ARMv7");
             } catch (Exception ex) {
                 showRunResult("Run error: " + ex.getMessage(), "Run failed");
