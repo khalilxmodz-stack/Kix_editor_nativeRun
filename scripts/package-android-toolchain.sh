@@ -3,17 +3,17 @@ set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 BUILD_DIR="$ROOT_DIR/build/termux-armv7-toolchain"
-INDEX_FILE="$BUILD_DIR/Packages.xz"
+INDEX_FILE="$BUILD_DIR/Packages"
 STAGE_DIR="$BUILD_DIR/extracted"
 ASSET_DIR="$ROOT_DIR/app/src/main/assets"
 ASSET_FILE="$ASSET_DIR/kix-toolchain-armv7.zip"
-REPO="https://packages.termux.dev/apt/termux-main"
+REPO="https://packages-cf.termux.dev/apt/termux-main"
 
 rm -rf "$BUILD_DIR"
 mkdir -p "$BUILD_DIR/debs" "$STAGE_DIR" "$ASSET_DIR"
 
 echo "== Download Termux ARMv7 package index =="
-curl --fail --location --retry 3 "$REPO/dists/stable/main/binary-arm/Packages.xz" -o "$INDEX_FILE"
+curl --fail --location --retry 3 "$REPO/dists/stable/main/binary-arm/Packages" -o "$INDEX_FILE"
 
 NDK_ROOT="${ANDROID_NDK_ROOT:-${ANDROID_HOME:-$HOME/Android/Sdk}/ndk/27.2.12479018}"
 if [[ ! -d "$NDK_ROOT/toolchains/llvm/prebuilt/linux-x86_64/sysroot" ]]; then
@@ -38,7 +38,7 @@ stage_dir = Path(stage_dir)
 asset_path = Path(asset_path)
 ndk_sysroot = Path(ndk_root) / "toolchains/llvm/prebuilt/linux-x86_64/sysroot"
 
-text = lzma.open(index_path, "rt", encoding="utf-8").read()
+text = Path(index_path).read_text(encoding="utf-8")
 packages = {}
 for stanza in re.split(r"\n\s*\n", text):
     fields = {}
