@@ -135,6 +135,9 @@ for shared in sorted((prefix / "lib").iterdir()):
     packaged_name = shared.name if shared.name.endswith(".so") else shared.name + ".so"
     destination = jni_libs / packaged_name
     data_source = shared.resolve()
+    if subprocess.run(["readelf", "-h", str(data_source)],
+                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode != 0:
+        continue
     if destination.exists():
         if destination.read_bytes() != data_source.read_bytes():
             raise SystemExit(f"Conflicting shared library basename: {shared.name}")
