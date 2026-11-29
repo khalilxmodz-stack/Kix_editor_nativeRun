@@ -15,7 +15,13 @@ mkdir -p "$BUILD_DIR/debs" "$STAGE_DIR" "$ASSET_DIR"
 echo "== Download Termux ARMv7 package index =="
 curl --fail --location --retry 3 "$REPO/dists/stable/main/binary-arm/Packages.xz" -o "$INDEX_FILE"
 
-python3 - "$INDEX_FILE" "$BUILD_DIR/debs" "$STAGE_DIR" "$REPO" "$ASSET_FILE" <<'PY'
+NDK_ROOT="${ANDROID_NDK_ROOT:-${ANDROID_HOME:-$HOME/Android/Sdk}/ndk/27.2.12479018}"
+if [[ ! -d "$NDK_ROOT/toolchains/llvm/prebuilt/linux-x86_64/sysroot" ]]; then
+  echo "Android NDK sysroot not found: $NDK_ROOT" >&2
+  exit 1
+fi
+
+python3 - "$INDEX_FILE" "$BUILD_DIR/debs" "$STAGE_DIR" "$REPO" "$NDK_ROOT" "$ASSET_FILE" <<'PY'
 import lzma
 import os
 import re
@@ -26,10 +32,11 @@ import urllib.request
 import zipfile
 from pathlib import Path
 
-index_path, deb_dir, stage_dir, repo, asset_path = sys.argv[1:]
+index_path, deb_dir, stage_dir, repo, ndk_root, asset_path = sys.argv[1:]
 deb_dir = Path(deb_dir)
 stage_dir = Path(stage_dir)
 asset_path = Path(asset_path)
+ndk_sysroot = Path(ndk_root) / "toolchains/llvm/prebuilt/linux-x86_64/sysroot"
 
 text = lzma.open(index_path, "rt", encoding="utf-8").read()
 packages = {}
@@ -103,6 +110,20 @@ if not resource_dirs:
     raise SystemExit("Clang resource headers were not installed")
 resource_version = resource_dirs[-1].parent.parent.name
 print(f"Clang resource version: {resource_version}")
+
+# Bundle only the Android ARMv7 API 23 sysroot files required by the in-app linker.
+source_usr = ndk_sysroot / "usr"
+target_usr = prefix / "ndk-sysroot/usr"
+source_include = source_usr / "include"
+source_platform_libs = source_usr / "lib/arm-linux-androideabi"
+source_api_libs = source_platform_libs / "23"
+if not source_include.is_dir() or not source_api_libs.is_dir():
+    raise SystemExit("NDK ARMv7 API 23 headers or libraries are missing")
+shutil.copytree(source_include, target_usr / "include", dirs_exist_ok=True)
+shutil.copytree(source_api_libs, target_usr / "lib/arm-linux-androideabi/23", dirs_exist_ok=True)
+for item in source_platform_libs.iterdir():
+    if item.is_file():
+        shutil.copy2(item, target_usr / "lib/arm-linux-androideabi" / item.name)
 
 # Documentation and manuals are not needed by the in-app compiler.
 for relative in ("share/man", "share/doc", "share/info", "share/locale"):
