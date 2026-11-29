@@ -114,6 +114,31 @@ if not resource_dirs:
 resource_version = resource_dirs[-1].parent.parent.name
 print(f"Clang resource version: {resource_version}")
 
+# Executables must live in the APK native-library directory on Android 10+.
+jni_libs = Path(asset_path).parents[2] / "jniLibs/armeabi-v7a"
+jni_libs.mkdir(parents=True, exist_ok=True)
+clang_source = prefix / "bin/clang"
+lld_source = prefix / "bin/ld.lld"
+if not clang_source.is_file() or not lld_source.is_file():
+    raise SystemExit("Termux ARMv7 Clang or LLD executable is missing")
+shutil.copyfile(clang_source.resolve(), jni_libs / "libkix_clang_bin.so")
+shutil.copyfile(lld_source.resolve(), jni_libs / "libkix_lld_bin.so")
+os.chmod(jni_libs / "libkix_clang_bin.so", 0o755)
+os.chmod(jni_libs / "libkix_lld_bin.so", 0o755)
+
+ndk_bin = Path(ndk_root) / "toolchains/llvm/prebuilt/linux-x86_64/bin"
+ndk_sysroot = Path(ndk_root) / "toolchains/llvm/prebuilt/linux-x86_64/sysroot"
+wrapper_output = jni_libs / "libkix_clang.so"
+subprocess.run([
+    str(ndk_bin / "clang"),
+    "--target=armv7a-linux-androideabi23",
+    f"--sysroot={ndk_sysroot}",
+    "-march=armv7-a", "-mfloat-abi=softfp", "-fPIE", "-pie", "-O2",
+    str(Path(__file__).resolve().parents[2] / "scripts/kix_clang_wrapper.c"),
+    "-o", str(wrapper_output),
+], check=True)
+print(f"Created APK-native Clang launcher: {wrapper_output}")
+
 # Bundle only the Android ARMv7 API 23 sysroot files required by the in-app linker.
 source_usr = ndk_sysroot / "usr"
 target_usr = prefix / "ndk-sysroot/usr"
@@ -138,6 +163,8 @@ with zipfile.ZipFile(asset_path, "w", compression=zipfile.ZIP_DEFLATED, compress
     root = prefix.parent
     for path in sorted(prefix.rglob("*")):
         relative = path.relative_to(root).as_posix()
+        if relative.startswith("usr/bin/") or relative.startswith("usr/include/"):
+            continue
         if path.is_dir():
             continue
         resolved = path.resolve()
@@ -158,7 +185,8 @@ info_path.write_text(
     "architecture=armeabi-v7a\n"
     f"clang_resource_version={resource_version}\n"
     "target=armv7a-linux-androideabi23\n"
-    "float_abi=softfp\n",
+    "float_abi=softfp\n"
+    "apk_native_tools=libkix_clang.so,libkix_clang_bin.so,libkix_lld_bin.so\n",
     encoding="utf-8",
 )
 print(f"Created Android toolchain asset: {asset_path} ({asset_path.stat().st_size} bytes)")
