@@ -111,7 +111,7 @@ for relative in ("share/man", "share/doc", "share/info", "share/locale"):
 # Preserve executable modes. Resolve file symlinks into regular files because
 # Android's Java ZIP extractor cannot recreate Unix symlinks.
 with zipfile.ZipFile(asset_path, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=6) as archive:
-    root = prefix.parent.parent.parent.parent
+    root = prefix.parent
     for path in sorted(prefix.rglob("*")):
         relative = path.relative_to(root).as_posix()
         if path.is_dir():
