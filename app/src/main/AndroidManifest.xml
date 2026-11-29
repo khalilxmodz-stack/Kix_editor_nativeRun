@@ -1,6 +1,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <application android:extractNativeLibs="true"
         android:allowBackup="true"
+        android:icon="@drawable/kix_launcher"
+        android:roundIcon="@drawable/kix_launcher"
         android:label="KIX Editor"
         android:theme="@android:style/Theme.Material.NoActionBar"
         android:usesCleartextTraffic="false">
@@ -8,6 +10,8 @@
             android:name=".RunnerService"
             android:exported="false"
             android:process=":runner" />
+        <activity android:name=".SplashActivity" android:exported="true">
+        </activity>
         <activity android:name=".InputActivity" android:exported="false" />
         <activity
             android:name=".OutputActivity"
