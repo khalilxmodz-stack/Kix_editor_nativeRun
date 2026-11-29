@@ -390,9 +390,26 @@ public class MainActivity extends Activity {
 
     private void runKix() {
         if (runButton != null && !runButton.isEnabled()) return;
-        if (runButton != null) runButton.setEnabled(false);
         final String source = editor.getText().toString();
-        final String inputText = stdin.getText().toString();
+        if (source.matches("(?s).*\\\\b(scanf|fgets|getchar|read_int|read_line|input)\\\\s*\\\\(.*")) {
+            Intent ask = new Intent(this, InputActivity.class);
+            ask.putExtra(InputActivity.EXTRA_SOURCE, source);
+            startActivityForResult(ask, REQUEST_PROGRAM_INPUT);
+            return;
+        }
+        executeKix(source, "");
+    }
+
+    @Override protected void onActivityResult(int requestCode,int resultCode,Intent data) {
+        super.onActivityResult(requestCode,resultCode,data);
+        if(requestCode==REQUEST_PROGRAM_INPUT&&resultCode==RESULT_OK&&data!=null)
+            executeKix(data.getStringExtra(InputActivity.EXTRA_SOURCE),data.getStringExtra(InputActivity.EXTRA_INPUT));
+    }
+
+    private void executeKix(String sourceCode,String inputValue) {
+        if(runButton!=null)runButton.setEnabled(false);
+        final String source=sourceCode==null?"":sourceCode;
+        final String inputText=inputValue==null?"":inputValue;
         new Thread(() -> {
             try {
                 File work = new File(getFilesDir(), "project");
