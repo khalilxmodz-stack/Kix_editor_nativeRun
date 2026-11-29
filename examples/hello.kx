@@ -1,0 +1,6 @@
+extern fn puts(str text) -> i32;
+
+fn main() -> i32 {
+    puts("Hello from KIX Editor!");
+    return 0;
+}
