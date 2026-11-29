@@ -29,6 +29,7 @@ int main(int argc, char **argv) {
     char sysroot_arg[PATH_MAX];
     char resource_arg[PATH_MAX];
     char bin_arg[PATH_MAX];
+    char library_arg[PATH_MAX];
     char linker_arg[PATH_MAX];
 
     snprintf(clang_path, sizeof(clang_path), "%s/libkix_clang_bin.so", native_lib_dir);
@@ -36,6 +37,9 @@ int main(int argc, char **argv) {
     snprintf(resource_arg, sizeof(resource_arg), "-resource-dir=%s/lib/clang/%s",
              toolchain_root, resource_version);
     snprintf(bin_arg, sizeof(bin_arg), "-B%s", native_lib_dir);
+    /* Clang uses the NDK sysroot, but ARMv7 runtime archives are staged in
+     * the extracted Termux prefix. Add that library directory explicitly. */
+    snprintf(library_arg, sizeof(library_arg), "-L%s/lib", toolchain_root);
     snprintf(linker_arg, sizeof(linker_arg), "--ld-path=%s/libkix_lld_bin.so",
              native_lib_dir);
 
@@ -59,6 +63,7 @@ int main(int argc, char **argv) {
     args[count++] = sysroot_arg;
     args[count++] = resource_arg;
     args[count++] = bin_arg;
+    args[count++] = library_arg;
     args[count++] = linker_arg;
     args[count++] = "-fuse-ld=lld";
 
