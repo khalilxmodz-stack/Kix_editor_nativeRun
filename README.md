@@ -52,7 +52,7 @@ When the user taps **Run**:
 4. The bundled Android Clang verifies the LLVM IR and links a JNI-loadable ARMv7 shared library against the Android NDK API 23 sysroot.
 5. The JNI runner loads the generated shared library with Android's dynamic linker, calls its KIX `main()` entry point, redirects STDIN/STDOUT, and displays program output and its exit code.
 
-The first Run extracts the packaged ARMv7 toolchain into app-private storage. The compiler and generated program do not require Termux to be installed. The APK currently targets `armeabi-v7a` and Android API 23 or newer.
+The first Run extracts the packaged ARMv7 toolchain into app-private storage. The compiler and generated program do not require Termux to be installed. The APK currently targets `armeabi-v7a` and Android API 24 or newer; generated KIX programs target Android API 23.
 
 ### Native components
 
