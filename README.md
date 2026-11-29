@@ -40,9 +40,29 @@ bash scripts/build-armv7.sh
 
 Outputs are written to `build/armv7/`.
 
-## Android editor runtime status
+## Android ARMv7 native Run (JNI + LLVM)
 
-The cross-build creates Android ARMv7 KIX program artifacts. It does **not** package a self-hosted KIX compiler into the editor APK, and it does not yet enable the editor's Run button on-device. The Run button still requires an Android-compatible compiler at `files/bin/kx`; packaging and on-device execution integration remain separate work.
+The editor now includes a JNI bridge to the KIX v0.48.2 Compiler API and an ARMv7 Clang/LLVM toolchain packaged for on-device compilation.
+
+When the user taps **Run**:
+
+1. The Java editor writes the current `.kx` source and STDIN into the app-private project directory.
+2. JNI calls the KIX `BuildManager` directly using the compiler headers extracted from the pinned `KIX_Compiler_v0.48.zip`.
+3. KIX builds typed IR and LLVM IR for `armv7a-linux-androideabi23`.
+4. The bundled Android Clang verifies the LLVM IR and links an ARMv7 PIE executable against the Android NDK API 23 sysroot.
+5. The app executes that generated program on the Android device and displays its output and exit code.
+
+The first Run extracts the packaged ARMv7 toolchain into app-private storage. The compiler and generated program do not require Termux to be installed. The APK currently targets `armeabi-v7a` and Android API 23 or newer.
+
+### Native components
+
+- `libkix_jni.so`: C++17 JNI bridge linked with the KIX Compiler API.
+- Bundled Termux ARMv7 Clang/LLVM/LLD runtime.
+- Pinned Android NDK ARMv7 API 23 headers and linker sysroot.
+- KIX compiler frontend and LLVM IR generation.
+- Android ARMv7 executable generation and local execution.
+
+The GitHub Actions build validates the cross-compiled ARMv7 backend and verifies that the APK contains the JNI library and toolchain asset. A successful Linux CI build does not replace a physical-device execution test; the final runtime check must be performed on an ARMv7 Android device.
 
 ## Android APK build
 
