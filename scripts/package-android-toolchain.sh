@@ -126,6 +126,20 @@ shutil.copyfile(lld_source.resolve(), jni_libs / "libkix_lld_elf.so")
 os.chmod(jni_libs / "libkix_clang_bin.so", 0o755)
 os.chmod(jni_libs / "libkix_lld_elf.so", 0o755)
 
+# Put LLVM's shared dependencies beside the APK-native executables. This keeps
+# Android's linker namespace inside the installed, executable native-lib path.
+for shared in sorted((prefix / "lib").rglob("*")):
+    if not shared.is_file() or ".so" not in shared.name:
+        continue
+    destination = jni_libs / shared.name
+    data_source = shared.resolve()
+    if destination.exists():
+        if destination.read_bytes() != data_source.read_bytes():
+            raise SystemExit(f"Conflicting shared library basename: {shared.name}")
+        continue
+    shutil.copyfile(data_source, destination)
+    os.chmod(destination, 0o755)
+
 ndk_bin = Path(ndk_root) / "toolchains/llvm/prebuilt/linux-x86_64/bin"
 ndk_sysroot = Path(ndk_root) / "toolchains/llvm/prebuilt/linux-x86_64/sysroot"
 wrapper_output = jni_libs / "libkix_clang.so"
@@ -174,7 +188,7 @@ with zipfile.ZipFile(asset_path, "w", compression=zipfile.ZIP_DEFLATED, compress
     root = prefix.parent
     for path in sorted(prefix.rglob("*")):
         relative = path.relative_to(root).as_posix()
-        if relative.startswith("usr/bin/") or relative.startswith("usr/include/"):
+        if relative.startswith("usr/bin/") or relative.startswith("usr/include/") or ".so" in path.name:
             continue
         if path.is_dir():
             continue
