@@ -169,10 +169,63 @@ public class MainActivity extends Activity {
         colorMatches(e, "#[A-Za-z_]+", Color.rgb(198,120,221), 0);
     }
 
-    private void showKeyboard() {
-        editor.requestFocus();
-        ((InputMethodManager)getSystemService(Context.INPUT_METHOD_SERVICE))
-            .showSoftInput(editor, InputMethodManager.SHOW_IMPLICIT);
+    private Button compactButton(String label, LinearLayout parent, Runnable action) {
+        Button b = new Button(this); b.setText(label); b.setAllCaps(false); b.setTextSize(11);
+        b.setMinWidth(0); b.setMinimumWidth(0); b.setPadding(dp(6),0,dp(6),0);
+        parent.addView(b,new LinearLayout.LayoutParams(-2,dp(34)));
+        b.setOnClickListener(v->action.run()); return b;
+    }
+    private void applyEditorTheme() {
+        if(editor==null)return; int bg,fg,hint;
+        if("Light".equals(editorTheme)){bg=Color.rgb(248,249,252);fg=Color.rgb(35,40,50);hint=Color.GRAY;}
+        else if("Monokai".equals(editorTheme)){bg=Color.rgb(39,40,34);fg=Color.rgb(248,248,242);hint=Color.GRAY;}
+        else {bg=Color.rgb(22,29,42);fg=Color.rgb(225,232,242);hint=Color.GRAY;}
+        editor.setBackgroundColor(bg);editor.setTextColor(fg);editor.setHintTextColor(hint);
+        if(status!=null)status.setTextColor("Light".equals(editorTheme)?Color.DKGRAY:Color.rgb(110,190,140));
+        if(fileLabel!=null)fileLabel.setTextColor("Light".equals(editorTheme)?Color.DKGRAY:Color.LTGRAY);
+    }
+    private void showEditorSettings() {
+        new AlertDialog.Builder(this).setTitle("Editor settings")
+            .setItems(new String[]{"Font size ("+editorFontSize+" sp)","Theme ("+editorTheme+")"},(d,w)->{if(w==0)chooseFontSize();else chooseTheme();}).show();
+    }
+    private void chooseFontSize() {
+        String[] labels={"12 sp","14 sp","16 sp","17 sp","18 sp","20 sp","22 sp","24 sp"};
+        int[] sizes={12,14,16,17,18,20,22,24};
+        new AlertDialog.Builder(this).setTitle("Font size").setItems(labels,(d,w)->{
+            editorFontSize=sizes[w];editor.setTextSize(editorFontSize);preferences.edit().putInt("font_size",editorFontSize).apply();
+        }).show();
+    }
+    private void chooseTheme() {
+        String[] themes={"Midnight","Monokai","Light"};
+        new AlertDialog.Builder(this).setTitle("Editor theme")
+            .setSingleChoiceItems(themes,java.util.Arrays.asList(themes).indexOf(editorTheme),(d,w)->{
+                editorTheme=themes[w];preferences.edit().putString("theme",editorTheme).apply();
+                applyEditorTheme();applySyntaxHighlighting(editor.getText());d.dismiss();
+            }).setNegativeButton("Cancel",null).show();
+    }
+    private void setupCompletionPopup() {
+        completionList=new ListView(this);completionPopup=new PopupWindow(completionList,dp(190),dp(190),true);
+        completionPopup.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Color.rgb(30,38,52)));
+        completionPopup.setOutsideTouchable(true);
+        completionList.setOnItemClickListener((a,v,pos,id)->insertCompletion((String)completionList.getItemAtPosition(pos)));
+    }
+    private void updateCompletions() {
+        if(completionPopup==null||!editor.hasFocus())return;int cursor=editor.getSelectionStart();
+        if(cursor<0||cursor>editor.length())return;String all=editor.getText().toString();int start=cursor;
+        while(start>0&&(Character.isLetterOrDigit(all.charAt(start-1))||all.charAt(start-1)=='_'))start--;
+        if(start==cursor){if(completionPopup.isShowing())completionPopup.dismiss();return;}
+        String prefix=all.substring(start,cursor);if(prefix.length()<2){if(completionPopup.isShowing())completionPopup.dismiss();return;}
+        java.util.ArrayList<String> found=new java.util.ArrayList<>();
+        for(String word:completions)if(word.startsWith(prefix)&&!word.equals(prefix))found.add(word);
+        if(found.isEmpty()){if(completionPopup.isShowing())completionPopup.dismiss();return;}
+        completionList.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_list_item_1,found));
+        if(!completionPopup.isShowing())try{completionPopup.showAsDropDown(editor,dp(12),-dp(210));}catch(Exception ignored){}
+    }
+    private void insertCompletion(String word) {
+        int cursor=editor.getSelectionStart();String all=editor.getText().toString();int start=cursor;
+        while(start>0&&(Character.isLetterOrDigit(all.charAt(start-1))||all.charAt(start-1)=='_'))start--;
+        applyingCompletion=true;editor.getText().replace(start,cursor,word);editor.setSelection(start+word.length());applyingCompletion=false;
+        if(completionPopup.isShowing())completionPopup.dismiss();
     }
 
     private void saveFile() {
