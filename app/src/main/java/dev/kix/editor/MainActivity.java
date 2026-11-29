@@ -11,6 +11,8 @@ import android.text.style.ForegroundColorSpan;
 import android.view.Gravity;
 import android.view.inputmethod.InputMethodManager;
 import android.content.Context;
+import android.system.ErrnoException;
+import android.system.Os;
 import android.content.res.AssetManager;
 import android.widget.*;
 import java.io.*;
@@ -198,7 +200,10 @@ public class MainActivity extends Activity {
         File sysrootInclude = new File(usr, "ndk-sysroot/usr/include");
         File marker = new File(installRoot, ".installed");
 
-        if (marker.isFile() && resourceRoot.isDirectory() && sysrootInclude.isDirectory()) return usr;
+        if (marker.isFile() && resourceRoot.isDirectory() && sysrootInclude.isDirectory()) {
+            installNativeLibraryAliases(usr);
+            return usr;
+        }
 
         deleteRecursive(installRoot);
         if (!installRoot.mkdirs() && !installRoot.isDirectory()) {
@@ -245,10 +250,41 @@ public class MainActivity extends Activity {
             throw new IOException("ARMv7 Clang resources or NDK sysroot are missing from the packaged toolchain");
         }
 
+        installNativeLibraryAliases(usr);
+
         try (FileOutputStream markerOut = new FileOutputStream(marker)) {
             markerOut.write("KIX LLVM ARMv7 toolchain installed".getBytes("UTF-8"));
         }
         return usr;
+    }
+
+    private void installNativeLibraryAliases(File toolchainRoot) throws IOException {
+        File mapFile = new File(toolchainRoot, "lib/kix-native-libraries.map");
+        if (!mapFile.isFile()) throw new IOException("LLVM shared-library map is missing");
+        File nativeDir = new File(getApplicationInfo().nativeLibraryDir);
+
+        try (BufferedReader reader = new BufferedReader(new InputStreamReader(
+                new FileInputStream(mapFile), "UTF-8"))) {
+            String line;
+            while ((line = reader.readLine()) != null) {
+                if (line.trim().isEmpty()) continue;
+                String[] parts = line.split("=", 2);
+                if (parts.length != 2) throw new IOException("Invalid LLVM shared-library map entry");
+                File target = new File(nativeDir, parts[1]);
+                File link = new File(toolchainRoot, "lib/" + parts[0]);
+                if (!target.isFile()) {
+                    throw new IOException("APK-native LLVM dependency is missing: " + parts[1]);
+                }
+                if (link.exists()) continue;
+                try {
+                    Os.symlink(target.getAbsolutePath(), link.getAbsolutePath());
+                } catch (ErrnoException error) {
+                    if (!link.exists()) {
+                        throw new IOException("Cannot link LLVM dependency " + parts[0] + ": " + error.getMessage());
+                    }
+                }
+            }
+        }
     }
 
     private void deleteRecursive(File file) {
