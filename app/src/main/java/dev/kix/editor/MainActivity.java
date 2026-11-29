@@ -73,7 +73,7 @@ public class MainActivity extends Activity {
     private int editorFontSize = 17;
     private String editorTheme = "Midnight";
     private final String[] completions = {
-        "fn","extern","return","if","else","while","for","break","continue",
+        "fn","extern","return","if","else","while","for","break","continue","let",
         "switch","case","default","struct","enum","typedef","const","static",
         "sizeof","import","module","as","true","false","null","and","or","not",
         "void","bool","char","str","string","i8","i16","i32","i64","u8","u16","u32","u64",
@@ -219,9 +219,9 @@ public class MainActivity extends Activity {
         colorMatches(e, "\"(?:\\\\.|[^\"\\\\])*\"|'(?:\\\\.|[^'\\\\])*'",
                 Color.rgb(206,145,120), 0);
         colorMatches(e, "//[^\\n]*|/\\*[\\s\\S]*?\\*/", Color.rgb(106,153,85), 0);
-        colorMatches(e, "\\b(fn|extern|return|if|else|while|for|break|continue|switch|case|default|struct|enum|typedef|const|static|sizeof|import|module|as|true|false|null|and|or|not)\\b",
+        colorMatches(e, "\\b(fn|extern|return|if|else|while|for|break|continue|let|switch|case|default|struct|enum|typedef|const|static|sizeof|import|module|as|true|false|null|and|or|not)\\b",
                 Color.rgb(198,120,221), 0);
-        colorMatches(e, "\\b(void|bool|char|str|string|i8|i16|i32|i64|u8|u16|u32|u64|f32|f64|int|float|double)\\b",
+        colorMatches(e, "\\b(void|bool|char|str|string|ptr|i8|i16|i32|i64|u8|u16|u32|u64|f32|f64|int|float|double)\\b",
                 Color.rgb(86,182,194), 0);
         colorMatches(e, "\\b[0-9]+(?:\\.[0-9]+)?(?:[eE][+-]?[0-9]+)?\\b",
                 Color.rgb(209,154,102), 0);
