@@ -65,7 +65,7 @@ public class MainActivity extends Activity {
         "f32","f64","int","float","double",
         "puts","printf","scanf","strlen","strcmp","malloc","free","fgets","fopen",
         "fread","fwrite","fseeko","ftello","fclose","memcpy","main"
-    }
+    };
     private final String sample =
         "extern fn puts(str text) -> i32;\n\n" +
         "fn main() -> i32 {\n" +
