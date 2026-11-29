@@ -32,6 +32,17 @@ android {
         }
     }
 
+    packaging {
+        jniLibs {
+            useLegacyPackaging true
+            keepDebugSymbols += [
+                '**/libkix_clang.so',
+                '**/libkix_clang_bin.so',
+                '**/libkix_lld_bin.so'
+            ]
+        }
+    }
+
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
