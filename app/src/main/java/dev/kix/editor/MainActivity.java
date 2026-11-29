@@ -6,13 +6,15 @@ import android.graphics.Color;
 import android.graphics.Typeface;
 import android.text.Editable;
 import android.text.TextWatcher;
+import android.text.Spannable;
+import android.text.style.ForegroundColorSpan;
 import android.view.Gravity;
-import android.view.View;
 import android.view.inputmethod.InputMethodManager;
 import android.content.Context;
 import android.widget.*;
 import java.io.*;
 import java.util.regex.*;
+import java.util.concurrent.TimeUnit;
 
 public class MainActivity extends Activity {
     private EditText editor, stdin;
@@ -46,24 +48,21 @@ public class MainActivity extends Activity {
         super.onCreate(state);
         getWindow().setStatusBarColor(Color.rgb(12,16,25));
         getWindow().setNavigationBarColor(Color.rgb(12,16,25));
-        getWindow().getDecorView().setSystemUiVisibility(0);
-
         LinearLayout root = column(); root.setBackgroundColor(Color.rgb(12,16,25));
         root.setPadding(dp(12), dp(8), dp(12), dp(8));
         setContentView(root);
 
         LinearLayout top = row();
         TextView brand = text("KIX", 24, Color.rgb(105,190,255));
-        brand.setTypeface(Typeface.DEFAULT_BOLD);
-        top.addView(brand);
-        TextView sub = text("  EDITOR", 17, Color.WHITE); sub.setTypeface(Typeface.DEFAULT_BOLD);
-        top.addView(sub);
+        brand.setTypeface(Typeface.DEFAULT_BOLD); top.addView(brand);
+        TextView sub = text("  EDITOR", 17, Color.WHITE);
+        sub.setTypeface(Typeface.DEFAULT_BOLD); top.addView(sub);
         root.addView(top);
 
         fileLabel = text("main.kx  •  Local project", 12, Color.LTGRAY);
         root.addView(fileLabel);
         LinearLayout actions = row();
-        button("Run ▶", actions, this::runPreview);
+        button("Run ▶", actions, this::runKix);
         button("Save", actions, this::saveFile);
         button("Open", actions, this::openFile);
         button("Keyboard", actions, this::showKeyboard);
@@ -88,24 +87,19 @@ public class MainActivity extends Activity {
         ep.topMargin = dp(8); ep.bottomMargin = dp(8);
         root.addView(editor, ep);
 
-        TextView inputTitle = text("STDIN  •  Input for your program", 12, Color.rgb(150,190,220));
-        root.addView(inputTitle);
+        root.addView(text("STDIN  •  Input for your program", 12, Color.rgb(150,190,220)));
         stdin = new EditText(this);
-        stdin.setSingleLine(true);
-        stdin.setTextSize(14);
-        stdin.setHint("Type input here…");
-        stdin.setTextColor(Color.WHITE);
-        stdin.setHintTextColor(Color.GRAY);
-        stdin.setTypeface(Typeface.MONOSPACE);
+        stdin.setSingleLine(true); stdin.setTextSize(14);
+        stdin.setHint("Type input here…"); stdin.setTextColor(Color.WHITE);
+        stdin.setHintTextColor(Color.GRAY); stdin.setTypeface(Typeface.MONOSPACE);
         stdin.setPadding(dp(10), 0, dp(10), 0);
         stdin.setBackgroundColor(Color.rgb(22,29,42));
         root.addView(stdin, new LinearLayout.LayoutParams(-1, dp(44)));
 
         status = text("Ready • KIX source editor", 11, Color.rgb(110,190,140));
         status.setPadding(0, dp(7), 0, dp(3)); root.addView(status);
-        TextView outTitle = text("OUTPUT", 12, Color.rgb(150,190,220));
-        root.addView(outTitle);
-        output = text("Run your file to see output.", 13, Color.rgb(215,225,235));
+        root.addView(text("OUTPUT", 12, Color.rgb(150,190,220)));
+        output = text("Run your file to compile it.", 13, Color.rgb(215,225,235));
         output.setTypeface(Typeface.MONOSPACE);
         output.setPadding(dp(10), dp(8), dp(10), dp(8));
         output.setBackgroundColor(Color.rgb(18,24,35));
@@ -113,10 +107,37 @@ public class MainActivity extends Activity {
 
         editor.addTextChangedListener(new TextWatcher() {
             public void beforeTextChanged(CharSequence s,int st,int c,int a) {}
-            public void onTextChanged(CharSequence s,int st,int before,int count) { status.setText("Modified • unsaved changes"); }
-            public void afterTextChanged(Editable e) {}
+            public void onTextChanged(CharSequence s,int st,int before,int count) {
+                status.setText("Modified • unsaved changes");
+            }
+            public void afterTextChanged(Editable e) { applySyntaxHighlighting(e); }
         });
+        applySyntaxHighlighting(editor.getText());
         editor.requestFocus();
+    }
+
+    private void colorMatches(Editable e, String regex, int color, int flags) {
+        Matcher m = Pattern.compile(regex, flags).matcher(e);
+        while (m.find()) e.setSpan(new ForegroundColorSpan(color), m.start(), m.end(),
+                Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
+    }
+
+    private void applySyntaxHighlighting(Editable e) {
+        ForegroundColorSpan[] spans = e.getSpans(0, e.length(), ForegroundColorSpan.class);
+        for (ForegroundColorSpan span : spans) e.removeSpan(span);
+        colorMatches(e, "\"(?:\\\\.|[^\"\\\\])*\"|'(?:\\\\.|[^'\\\\])*'",
+                Color.rgb(206,145,120), 0);
+        colorMatches(e, "//[^\n]*|/\\*[\\s\\S]*?\\*/", Color.rgb(106,153,85), 0);
+        colorMatches(e, "\\b(fn|extern|return|if|else|while|for|break|continue|switch|case|default|struct|enum|typedef|const|static|sizeof|import|module|as|true|false|null|and|or|not)\\b",
+                Color.rgb(198,120,221), 0);
+        colorMatches(e, "\\b(void|bool|char|str|string|i8|i16|i32|i64|u8|u16|u32|u64|f32|f64|int|float|double)\\b",
+                Color.rgb(86,182,194), 0);
+        colorMatches(e, "\\b[0-9]+(?:\\.[0-9]+)?(?:[eE][+-]?[0-9]+)?\\b",
+                Color.rgb(209,154,102), 0);
+        colorMatches(e, "\\b[A-Za-z_][A-Za-z0-9_]*(?=\\s*\\()", Color.rgb(97,175,239), 0);
+        colorMatches(e, "->|==|!=|<=|>=|\\+=|-=|\\*=|/=|&&|\\|\\||[+*/%=<>!&|^~?:-]",
+                Color.rgb(224,192,112), 0);
+        colorMatches(e, "#[A-Za-z_]+", Color.rgb(198,120,221), 0);
     }
 
     private void showKeyboard() {
@@ -142,28 +163,84 @@ public class MainActivity extends Activity {
         try (BufferedReader r = new BufferedReader(new InputStreamReader(new FileInputStream(f), "UTF-8"))) {
             StringBuilder b = new StringBuilder(); String line;
             while ((line = r.readLine()) != null) b.append(line).append('\n');
-            editor.setText(b.toString()); fileLabel.setText("main.kx  •  Opened from app storage");
+            editor.setText(b.toString());
+            fileLabel.setText("main.kx  •  Opened from app storage");
             status.setText("File opened");
         } catch (Exception e) { status.setText("Open error: " + e.getMessage()); }
     }
 
-    // Initial offline preview runner. It deliberately reports unsupported syntax instead of
-    // pretending to compile native KIX. The full KIX compiler/LLVM runtime is a separate integration.
-    private void runPreview() {
-        String source = editor.getText().toString();
-        StringBuilder result = new StringBuilder();
-        Matcher m = Pattern.compile("(?:puts|printf)\\s*\\(\\s*\"((?:\\\\.|[^\"\\\\])*)\"").matcher(source);
-        while (m.find()) {
-            String value = m.group(1).replace("\\n", "\n").replace("\\t", "\t").replace("\\\"", "\"");
-            result.append(value);
-            if (!value.endsWith("\n")) result.append('\n');
+    private void runKix() {
+        File compiler = new File(getFilesDir(), "bin/kx");
+        if (!compiler.isFile()) {
+            output.setText("KIX compiler is not bundled in this APK.\\n\\nSyntax highlighting is active, but compiling all KIX programs needs the KIX 0.48.2 compiler built for Android (arm64-v8a) plus its LLVM runtime.\\n\\nThe compiler source/archive must be added before native Run can be completed.");
+            status.setText("Run unavailable • native compiler required");
+            return;
         }
-        if (result.length() == 0) {
-            output.setText("Preview runner: no supported puts(\"...\") / printf(\"...\") string literal found.\n\nNative KIX compilation is not connected in this build yet.");
-            status.setText("Preview finished • native compiler pending");
-        } else {
-            output.setText(result.toString() + (stdin.getText().length() > 0 ? "\n[STDIN buffered: " + stdin.getText() + "]" : ""));
-            status.setText("Preview finished • this is not native LLVM execution");
+        final String source = editor.getText().toString();
+        new Thread(() -> {
+            try {
+                File work = new File(getFilesDir(), "project");
+                if (!work.exists() && !work.mkdirs()) throw new IOException("Cannot create project directory");
+                File sourceFile = new File(work, "main.kx");
+                try (FileOutputStream out = new FileOutputStream(sourceFile)) {
+                    out.write(source.getBytes("UTF-8"));
+                }
+                File stdinFile = new File(work, "stdin.txt");
+                try (FileOutputStream out = new FileOutputStream(stdinFile)) {
+                    out.write(stdin.getText().toString().getBytes("UTF-8"));
+                }
+                File logFile = new File(work, "kix-output.txt");
+                File executable = new File(work, "main");
+                if (executable.exists()) executable.delete();
+                Process compile = new ProcessBuilder(compiler.getAbsolutePath(),
+                        sourceFile.getAbsolutePath(), "--direct-ir", "--verify-llvm", "-O0")
+                        .directory(work).redirectErrorStream(true)
+                        .redirectInput(stdinFile).redirectOutput(logFile).start();
+                if (!compile.waitFor(45, TimeUnit.SECONDS)) {
+                    compile.destroyForcibly();
+                    throw new IOException("Compilation timed out after 45 seconds");
+                }
+                String compileLog = readText(logFile);
+                if (compile.exitValue() != 0) {
+                    showRunResult("Compilation failed (exit " + compile.exitValue() + ")\\n\\n" + compileLog,
+                            "Compilation failed");
+                    return;
+                }
+                if (!executable.isFile()) {
+                    showRunResult("Compiler succeeded but did not create the expected executable 'main'.\\n\\n" + compileLog,
+                            "Executable not found");
+                    return;
+                }
+                executable.setExecutable(true, true);
+                Process run = new ProcessBuilder(executable.getAbsolutePath())
+                        .directory(work).redirectErrorStream(true)
+                        .redirectInput(stdinFile).redirectOutput(logFile).start();
+                if (!run.waitFor(30, TimeUnit.SECONDS)) {
+                    run.destroyForcibly();
+                    throw new IOException("Program timed out after 30 seconds");
+                }
+                String runLog = readText(logFile);
+                showRunResult(runLog + (runLog.isEmpty() ? "(no output)" : "") +
+                        "\\n\\n[exit code: " + run.exitValue() + "]",
+                        run.exitValue() == 0 ? "Program finished" : "Program exited with errors");
+            } catch (Exception ex) {
+                showRunResult("Run error: " + ex.getMessage(), "Run failed");
+            }
+        }).start();
+        status.setText("Compiling KIX source…");
+        output.setText("Compiling with KIX compiler…");
+    }
+
+    private String readText(File file) throws IOException {
+        ByteArrayOutputStream buffer = new ByteArrayOutputStream();
+        try (InputStream in = new FileInputStream(file)) {
+            byte[] data = new byte[4096]; int n;
+            while ((n = in.read(data)) != -1) buffer.write(data, 0, n);
         }
+        return buffer.toString("UTF-8");
+    }
+
+    private void showRunResult(String message, String state) {
+        runOnUiThread(() -> { output.setText(message); status.setText(state); });
     }
 }
