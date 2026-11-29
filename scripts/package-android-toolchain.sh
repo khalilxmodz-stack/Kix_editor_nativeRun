@@ -171,6 +171,11 @@ subprocess.run([
 ], check=True)
 print(f"Created APK-native LLD launcher: {lld_wrapper_output}")
 
+for tool_name in ("libkix_clang.so", "libkix_clang_bin.so", "libkix_lld_bin.so", "libkix_lld_elf.so"):
+    header = subprocess.check_output(["readelf", "-h", str(jni_libs / tool_name)], text=True)
+    if "ELF32" not in header or "ARM" not in header:
+        raise SystemExit(f"APK-native tool is not an ARMv7 ELF32 binary: {tool_name}")
+
 # Bundle only the Android ARMv7 API 23 sysroot files required by the in-app linker.
 source_usr = ndk_sysroot / "usr"
 target_usr = prefix / "ndk-sysroot/usr"
