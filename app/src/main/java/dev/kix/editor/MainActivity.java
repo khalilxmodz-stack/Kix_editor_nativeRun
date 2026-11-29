@@ -294,16 +294,28 @@ public class MainActivity extends Activity {
         completionList.setAdapter(new ArrayAdapter<String>(this, android.R.layout.simple_list_item_1, found) {
             @Override public android.view.View getView(int position, android.view.View convertView,
                                                        android.view.ViewGroup parent) {
-                TextView item = (TextView) (convertView instanceof TextView
-                        ? convertView : new TextView(MainActivity.this));
-                item.setText(getItem(position));
-                item.setTextColor(Color.rgb(220, 232, 248));
-                item.setTextSize(14);
-                item.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+                LinearLayout item = (LinearLayout) (convertView instanceof LinearLayout
+                        ? convertView : new LinearLayout(MainActivity.this));
+                item.setOrientation(LinearLayout.HORIZONTAL);
                 item.setGravity(Gravity.CENTER_VERTICAL);
-                item.setPadding(dp(12), dp(8), dp(12), dp(8));
-                item.setMinHeight(dp(42));
+                item.setPadding(dp(12), dp(7), dp(12), dp(7));
+                item.setMinimumHeight(dp(46));
                 item.setBackgroundColor(Color.TRANSPARENT);
+                item.removeAllViews();
+                TextView name = new TextView(MainActivity.this);
+                name.setText(getItem(position));
+                name.setTextColor(Color.rgb(235, 239, 247));
+                name.setTextSize(14);
+                name.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+                item.addView(name, new LinearLayout.LayoutParams(0, -2, 1f));
+                TextView kind = new TextView(MainActivity.this);
+                String symbolKind = candidates.get(getItem(position));
+                kind.setText(symbolKind != null && symbolKind.equals("Your symbol") ? "LOCAL" :
+                        symbolKind != null && symbolKind.equals("Parameter") ? "PARAM" : "KIX");
+                kind.setTextColor(Color.rgb(255, 190, 0));
+                kind.setTextSize(9);
+                kind.setTypeface(Typeface.DEFAULT_BOLD);
+                item.addView(kind);
                 return item;
             }
         });
