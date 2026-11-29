@@ -284,7 +284,7 @@ public class MainActivity extends Activity {
                 "export LD_LIBRARY_PATH=\"$ROOT/lib:${LD_LIBRARY_PATH:-}\"\n" +
                 "export PATH=\"$ROOT/bin:${PATH:-}\"\n" +
                 "for arg in \"$@\"; do [ \"$arg\" = \"-c\" ] && COMPILE_ONLY=1; done\n" +
-                "if [ -z \"${COMPILE_ONLY:-}\" ]; then set -- -shared -fPIC \"$@\"; fi\\n" +
+                "if [ -z \"${COMPILE_ONLY:-}\" ]; then set -- -shared -fPIC \"$@\"; fi\n" +
                 "exec \"$ROOT/bin/clang\" --target=armv7a-linux-androideabi23 " +
                 "--sysroot=\"$ROOT/ndk-sysroot\" -resource-dir=\"$ROOT/lib/clang/" +
                 resourceDir.getName() + "\" -B\"$ROOT/bin\" -fuse-ld=lld \"$@\"\n";
