@@ -42,7 +42,7 @@ Outputs are written to `build/armv7/`.
 
 ## Android ARMv7 native Run (JNI + LLVM)
 
-The editor now includes a JNI bridge to the KIX v0.48.2 Compiler API and an ARMv7 Clang/LLVM toolchain packaged for on-device compilation.
+The editor now includes a JNI bridge to the KIX v0.48.2 Compiler API and an ARMv7 Clang/LLVM toolchain packaged in the APK's native-library directory. This is required by Android 10+ execute-permission restrictions; compiler executables are not launched from writable app-data files.
 
 When the user taps **Run**:
 
@@ -52,12 +52,12 @@ When the user taps **Run**:
 4. The bundled Android Clang verifies the LLVM IR and links a JNI-loadable ARMv7 shared library against the Android NDK API 23 sysroot.
 5. The JNI runner loads the generated shared library with Android's dynamic linker, calls its KIX `main()` entry point, redirects STDIN/STDOUT, and displays program output and its exit code.
 
-The first Run extracts the packaged ARMv7 toolchain into app-private storage. The compiler and generated program do not require Termux to be installed. The APK currently targets `armeabi-v7a` and Android API 24 or newer; generated KIX programs target Android API 23.
+The first Run extracts Clang resource files and the NDK sysroot into app-private storage. Clang, LLD, and their shared dependencies remain in the installed APK native-library directory. The compiler and generated program do not require Termux to be installed. The APK currently targets `armeabi-v7a` and Android API 24 or newer; generated KIX programs target Android API 23.
 
 ### Native components
 
 - `libkix_jni.so`: C++17 JNI bridge linked with the KIX Compiler API.
-- Bundled Termux ARMv7 Clang/LLVM/LLD runtime.
+- APK-native Termux ARMv7 Clang/LLVM/LLD executables and shared dependencies.
 - Pinned Android NDK ARMv7 API 23 headers and linker sysroot.
 - KIX compiler frontend and LLVM IR generation.
 - Android ARMv7 shared-library generation and JNI `dlopen` execution.
