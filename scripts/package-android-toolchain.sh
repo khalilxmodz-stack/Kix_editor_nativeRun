@@ -128,7 +128,7 @@ os.chmod(jni_libs / "libkix_lld_elf.so", 0o755)
 
 # Put LLVM's shared dependencies beside the APK-native executables. This keeps
 # Android's linker namespace inside the installed, executable native-lib path.
-for shared in sorted((prefix / "lib").rglob("*")):
+for shared in sorted((prefix / "lib").iterdir()):
     if not shared.is_file() or ".so" not in shared.name:
         continue
     destination = jni_libs / shared.name
