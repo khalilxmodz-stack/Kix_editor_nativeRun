@@ -144,7 +144,7 @@ for shared in sorted((prefix / "lib").iterdir()):
     shared_library_aliases.append(f"{shared.name}={packaged_name}")
 
 (prefix / "lib/kix-native-libraries.map").write_text(
-    "\\n".join(shared_library_aliases) + "\\n", encoding="utf-8"
+    "\n".join(shared_library_aliases) + "\n", encoding="utf-8"
 )
 
 ndk_bin = Path(ndk_root) / "toolchains/llvm/prebuilt/linux-x86_64/bin"
