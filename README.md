@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="app/src/main/res/drawable/kix_launcher.xml" width="112" alt="KIX logo" />
+  <img src="logo.svg" width="112" alt="KIX logo" />
 </p>
 
 <h1 align="center">KIX Editor</h1>
