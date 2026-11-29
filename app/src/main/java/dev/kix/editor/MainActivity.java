@@ -68,6 +68,7 @@ public class MainActivity extends Activity {
     private PopupWindow completionPopup;
     private ListView completionList;
     private boolean applyingCompletion;
+    private boolean applyingAutoIndent;
     private SharedPreferences preferences;
     private int editorFontSize = 17;
     private String editorTheme = "Midnight";
@@ -77,7 +78,7 @@ public class MainActivity extends Activity {
         "sizeof","import","module","as","true","false","null","and","or","not",
         "void","bool","char","str","string","i8","i16","i32","i64","u8","u16","u32","u64",
         "f32","f64","int","float","double",
-        "puts","printf","scanf","strlen","strcmp","malloc","free","fgets","fopen",
+        "puts","printf","scanf","strlen","strcmp","malloc","free","fgets","fopen","ptr",
         "fread","fwrite","fseeko","ftello","fclose","memcpy","main",
         "print","println","input","getchar","read_int","read_line","atoi","atof",
         "abs","sqrt","pow","sin","cos","tan","floor","ceil","round",
@@ -133,6 +134,8 @@ public class MainActivity extends Activity {
         compactButton("Save", actions, this::saveFile);
         compactButton("Open", actions, this::openFile);
         compactButton("Aa ⚙", actions, this::showEditorSettings);
+        compactButton("basicKIX", actions, () -> startActivity(new Intent(this, BasicKixActivity.class)));
+        compactButton("About", actions, this::showAbout);
         root.addView(actions);
 
         editor = new EditText(this);
@@ -150,6 +153,8 @@ public class MainActivity extends Activity {
                 android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS |
                 android.text.InputType.TYPE_TEXT_FLAG_AUTO_CORRECT);
         editor.setSingleLine(false);
+        editor.setHorizontallyScrolling(true);
+        editor.setMaxLines(Integer.MAX_VALUE);
         LinearLayout.LayoutParams ep = new LinearLayout.LayoutParams(-1, 0, 1f);
         ep.topMargin = dp(8); ep.bottomMargin = dp(8);
         root.addView(editor, ep);
@@ -162,7 +167,8 @@ public class MainActivity extends Activity {
             public void beforeTextChanged(CharSequence s,int st,int c,int a) {}
             public void onTextChanged(CharSequence s,int st,int before,int count) {
                 status.setText("Modified • unsaved changes");
-                if (!applyingCompletion) updateCompletions();
+                if (!applyingAutoIndent) applyAutomaticIndent(s, st, before, count);
+                if (!applyingCompletion && !applyingAutoIndent) updateCompletions();
             }
             public void afterTextChanged(Editable e) { applySyntaxHighlighting(e); }
         });
