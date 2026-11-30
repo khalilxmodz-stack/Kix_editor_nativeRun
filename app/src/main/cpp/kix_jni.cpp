@@ -173,8 +173,9 @@ Java_dev_kix_editor_RunnerService_nativeRun(
     const int savedStdin = dup(STDIN_FILENO);
     const int savedStdout = dup(STDOUT_FILENO);
     const int savedStderr = dup(STDERR_FILENO);
+    // The Android UI connects to these named pipes while main() is running.
     const int input = open(stdinPath.c_str(), O_RDONLY);
-    const int output = open(outputPath.c_str(), O_WRONLY | O_CREAT | O_TRUNC, 0600);
+    const int output = open(outputPath.c_str(), O_WRONLY);
     if (savedStdin < 0 || savedStdout < 0 || savedStderr < 0 || input < 0 || output < 0) {
         if (savedStdin >= 0) close(savedStdin);
         if (savedStdout >= 0) close(savedStdout);
@@ -203,6 +204,8 @@ Java_dev_kix_editor_RunnerService_nativeRun(
     clearerr(stdin);
     clearerr(stdout);
     clearerr(stderr);
+    setvbuf(stdout, nullptr, _IONBF, 0);
+    setvbuf(stderr, nullptr, _IONBF, 0);
     int exitCode = -1;
     try {
         exitCode = entry();
