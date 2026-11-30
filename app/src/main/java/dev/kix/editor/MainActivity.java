@@ -764,7 +764,12 @@ public class MainActivity extends Activity {
         runnerBound = false;
         runnerMessenger = null;
         runnerConnection = null;
-        showRunResult(message, state);
+        runOnUiThread(() -> {
+            status.setText(state);
+            if (runButton != null) runButton.setEnabled(true);
+            OutputActivity.append(message);
+            OutputActivity.setInputAction(null);
+        });
     }
 
     private String readText(File file) throws IOException {
