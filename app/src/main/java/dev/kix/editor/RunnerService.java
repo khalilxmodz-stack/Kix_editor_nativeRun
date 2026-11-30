@@ -71,7 +71,7 @@ public class RunnerService extends Service {
             // nativeRun opens the FIFO ends; the Java stream threads rendezvous with it.
             result=nativeRun(library,stdin,output);
         }catch(Throwable e){
-            result="ERROR\\nRunner error: "+e.getClass().getSimpleName()+": "+String.valueOf(e.getMessage());
+            result="ERROR\nRunner error: "+e.getClass().getSimpleName()+": "+String.valueOf(e.getMessage());
         }finally{
             FileOutputStream writer=inputWriter; inputWriter=null;
             if(writer!=null)try{writer.close();}catch(IOException ignored){}
@@ -79,7 +79,7 @@ public class RunnerService extends Service {
         try{outputRead.join(1500);}catch(InterruptedException e){Thread.currentThread().interrupt();}
         if(reply!=null){
             Message response=Message.obtain(null,MSG_RESULT); Bundle data=new Bundle();
-            data.putString(EXTRA_RESULT,result==null?"ERROR\\nNo native result.":result);
+            data.putString(EXTRA_RESULT,result==null?"ERROR\nNo native result.":result);
             response.setData(data); try{reply.send(response);}catch(RemoteException ignored){}
         }
         stopSelf();
