@@ -52,7 +52,7 @@ public class MainActivity extends Activity {
             String nativeLibraryDir,
             String resourceVersion);
 
-    private static final int RUNNER_TIMEOUT_MS = 10000;
+    private static final int RUNNER_TIMEOUT_MS = 300000;
     private final Handler runnerHandler = new Handler(Looper.getMainLooper());
     private Messenger runnerMessenger;
     private ServiceConnection runnerConnection;
@@ -64,7 +64,6 @@ public class MainActivity extends Activity {
     private EditText editor;
     private Button runButton;
     private TextView fileLabel, status;
-    private static final int REQUEST_PROGRAM_INPUT = 7104;
     private PopupWindow completionPopup;
     private ListView completionList;
     private boolean applyingCompletion;
@@ -564,20 +563,7 @@ public class MainActivity extends Activity {
 
     private void runKix() {
         if (runButton != null && !runButton.isEnabled()) return;
-        final String source = editor.getText().toString();
-        if (source.matches("(?s).*\\b(scanf|fgets|getchar|read_int|read_line|input)\\s*\\(.*")) {
-            Intent ask = new Intent(this, InputActivity.class);
-            ask.putExtra(InputActivity.EXTRA_SOURCE, source);
-            startActivityForResult(ask, REQUEST_PROGRAM_INPUT);
-            return;
-        }
-        executeKix(source, "");
-    }
-
-    @Override protected void onActivityResult(int requestCode,int resultCode,Intent data) {
-        super.onActivityResult(requestCode,resultCode,data);
-        if(requestCode==REQUEST_PROGRAM_INPUT&&resultCode==RESULT_OK&&data!=null)
-            executeKix(data.getStringExtra(InputActivity.EXTRA_SOURCE),data.getStringExtra(InputActivity.EXTRA_INPUT));
+        executeKix(editor.getText().toString(), "");
     }
 
     private void executeKix(String sourceCode,String inputValue) {
@@ -592,11 +578,6 @@ public class MainActivity extends Activity {
                 try (FileOutputStream out = new FileOutputStream(sourceFile)) {
                     out.write(source.getBytes("UTF-8"));
                 }
-                File stdinFile = new File(work, "stdin.txt");
-                try (FileOutputStream out = new FileOutputStream(stdinFile)) {
-                    out.write(inputText.getBytes("UTF-8"));
-                }
-
                 runOnUiThread(() -> {
                     status.setText("Preparing Android ARMv7 LLVM toolchain…");
                     OutputActivity.update("Installing the bundled compiler on first run…", "Preparing toolchain");
@@ -650,9 +631,14 @@ public class MainActivity extends Activity {
                 executable.setExecutable(true, true);
                 executable.setReadable(true, false);
                 executable.setWritable(false, false);
-                File logFile = new File(work, "kix-output.txt");
                 executable.setWritable(true, true);
-                runInIsolatedProcess(executable, stdinFile, logFile);
+                File stdinPipe = new File(work, "kix-stdin.pipe");
+                File stdoutPipe = new File(work, "kix-stdout.pipe");
+                stdinPipe.delete();
+                stdoutPipe.delete();
+                Os.mkfifo(stdinPipe.getAbsolutePath(), 0600);
+                Os.mkfifo(stdoutPipe.getAbsolutePath(), 0600);
+                runInIsolatedProcess(executable, stdinPipe, stdoutPipe);
             } catch (Exception ex) {
                 showRunResult("Run error: " + ex.getMessage(), "Run failed");
             }
@@ -664,7 +650,7 @@ public class MainActivity extends Activity {
         startActivity(intent);
     }
 
-    private void runInIsolatedProcess(File executable, File stdinFile, File outputFile) {
+    private void runInIsolatedProcess(File executable, File stdinPipe, File stdoutPipe) {
         runOnUiThread(() -> {
             if (runnerBound) {
                 showRunResult("Another KIX program is already running.", "Runner busy");
@@ -672,6 +658,7 @@ public class MainActivity extends Activity {
             }
             runnerFinished = false;
             OutputActivity.setStopAction(() -> cancelIsolatedRunner("Execution cancelled by user."));
+            OutputActivity.setInputAction(this::sendProgramInput);
             Intent intent = new Intent(MainActivity.this, RunnerService.class);
             ServiceConnection connection = new ServiceConnection() {
                 @Override public void onServiceConnected(ComponentName name, IBinder binder) {
@@ -681,21 +668,23 @@ public class MainActivity extends Activity {
                     Message request = Message.obtain(null, RunnerService.MSG_RUN);
                     Bundle data = new Bundle();
                     data.putString(RunnerService.EXTRA_LIBRARY, executable.getAbsolutePath());
-                    data.putString(RunnerService.EXTRA_STDIN, stdinFile.getAbsolutePath());
-                    data.putString(RunnerService.EXTRA_OUTPUT, outputFile.getAbsolutePath());
+                    data.putString(RunnerService.EXTRA_STDIN, stdinPipe.getAbsolutePath());
+                    data.putString(RunnerService.EXTRA_OUTPUT, stdoutPipe.getAbsolutePath());
                     request.setData(data);
                     request.replyTo = new Messenger(new Handler(Looper.getMainLooper()) {
                         @Override public void handleMessage(Message response) {
+                            if (response.what == RunnerService.MSG_OUTPUT) {
+                                OutputActivity.append(response.getData().getString(RunnerService.EXTRA_CHUNK, ""));
+                                return;
+                            }
                             if (response.what != RunnerService.MSG_RESULT || runnerFinished) return;
                             Bundle result = response.getData();
-                            String runStatus = result.getString(RunnerService.EXTRA_RESULT, "ERROR\nRunner returned no status.");
-                            String programOutput = result.getString(RunnerService.EXTRA_PROGRAM_OUTPUT, "");
-                            if (runStatus.startsWith("OK\n")) {
-                                String message = (programOutput.isEmpty() ? "(no output)" : programOutput)
-                                        + "\n\n" + runStatus.substring(3);
-                                completeIsolatedRunner(message, "Compiled and executed in isolated ARMv7 process");
+                            String runStatus = result.getString(RunnerService.EXTRA_RESULT, "ERROR\\nRunner returned no status.");
+                            if (runStatus.startsWith("OK\\n")) {
+                                completeIsolatedRunner("\\n" + runStatus.substring(3),
+                                        "Compiled and executed in isolated ARMv7 process");
                             } else {
-                                completeIsolatedRunner("Native execution failed\n\n" + runStatus,
+                                completeIsolatedRunner("Native execution failed\\n\\n" + runStatus,
                                         "Program execution failed");
                             }
                         }
@@ -730,9 +719,26 @@ public class MainActivity extends Activity {
             }
             runnerTimeout = () -> cancelIsolatedRunner("The isolated runner did not start in time.");
             runnerHandler.postDelayed(runnerTimeout, 15000);
-            OutputActivity.update("Running program in a separate Android process…",
-                    "Execution limit: 10 seconds");
+            OutputActivity.update("Program started. Type input below whenever the program asks for it.\\n",
+                    "Running • waiting for program input (5 minute safety timeout)");
         });
+    }
+
+    private void sendProgramInput(String line) {
+        Messenger messenger = runnerMessenger;
+        if (runnerFinished || messenger == null) {
+            OutputActivity.append("\\n[No program is currently waiting for input]\\n");
+            return;
+        }
+        Message message = Message.obtain(null, RunnerService.MSG_INPUT);
+        Bundle data = new Bundle();
+        data.putString(RunnerService.EXTRA_INPUT_LINE, line + "\\n");
+        message.setData(data);
+        try {
+            messenger.send(message);
+        } catch (RemoteException error) {
+            OutputActivity.append("\\n[Could not send input: " + error.getMessage() + "]\\n");
+        }
     }
 
     private void cancelIsolatedRunner(String reason) {
@@ -751,6 +757,7 @@ public class MainActivity extends Activity {
         runnerFinished = true;
         if (runnerTimeout != null) runnerHandler.removeCallbacks(runnerTimeout);
         OutputActivity.setStopAction(null);
+        OutputActivity.setInputAction(null);
         if (runnerBound && runnerConnection != null) {
             try { unbindService(runnerConnection); } catch (IllegalArgumentException ignored) {}
         }
