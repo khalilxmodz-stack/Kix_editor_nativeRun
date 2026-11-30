@@ -27,15 +27,20 @@ public class RunnerService extends Service {
     static { System.loadLibrary("kix_jni"); }
     private static native String nativeRun(String libraryPath,String stdinPath,String outputPath);
     private volatile FileOutputStream inputWriter;
+    private final Object inputLock = new Object();
+    private final java.util.ArrayDeque<String> pendingInput = new java.util.ArrayDeque<>();
 
     private final Messenger endpoint=new Messenger(new Handler(Looper.getMainLooper()) {
         @Override public void handleMessage(Message message) {
             if(message.what==MSG_CANCEL){ Process.killProcess(Process.myPid()); return; }
             if(message.what==MSG_INPUT){
-                FileOutputStream writer=inputWriter;
-                if(writer==null)return;
-                try { synchronized(writer){ writer.write(message.getData().getString(EXTRA_INPUT_LINE,"").getBytes("UTF-8")); writer.flush(); } }
-                catch(IOException ignored){}
+                String line=message.getData().getString(EXTRA_INPUT_LINE,"");
+                synchronized(inputLock) {
+                    FileOutputStream writer=inputWriter;
+                    if(writer==null) { pendingInput.addLast(line); return; }
+                    try { writer.write(line.getBytes("UTF-8")); writer.flush(); }
+                    catch(IOException ignored){}
+                }
                 return;
             }
             if(message.what!=MSG_RUN)return;
@@ -48,8 +53,16 @@ public class RunnerService extends Service {
 
     private void runProgram(String library,String stdin,String output,Messenger reply) {
         Thread inputOpen=new Thread(() -> {
-            try { inputWriter=new FileOutputStream(stdin); }
-            catch(IOException ignored) {}
+            try {
+                FileOutputStream writer=new FileOutputStream(stdin);
+                synchronized(inputLock) {
+                    inputWriter=writer;
+                    while(!pendingInput.isEmpty()) {
+                        writer.write(pendingInput.removeFirst().getBytes("UTF-8"));
+                    }
+                    writer.flush();
+                }
+            } catch(IOException ignored) {}
         },"KIX-stdin-pipe");
         Thread outputRead=new Thread(() -> {
             try(InputStream stream=new FileInputStream(output)){
@@ -73,8 +86,10 @@ public class RunnerService extends Service {
         }catch(Throwable e){
             result="ERROR\nRunner error: "+e.getClass().getSimpleName()+": "+String.valueOf(e.getMessage());
         }finally{
-            FileOutputStream writer=inputWriter; inputWriter=null;
-            if(writer!=null)try{writer.close();}catch(IOException ignored){}
+            synchronized(inputLock) {
+                FileOutputStream writer=inputWriter; inputWriter=null; pendingInput.clear();
+                if(writer!=null)try{writer.close();}catch(IOException ignored){}
+            }
         }
         try{outputRead.join(1500);}catch(InterruptedException e){Thread.currentThread().interrupt();}
         if(reply!=null){
