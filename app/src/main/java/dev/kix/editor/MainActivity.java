@@ -679,12 +679,12 @@ public class MainActivity extends Activity {
                             }
                             if (response.what != RunnerService.MSG_RESULT || runnerFinished) return;
                             Bundle result = response.getData();
-                            String runStatus = result.getString(RunnerService.EXTRA_RESULT, "ERROR\\nRunner returned no status.");
-                            if (runStatus.startsWith("OK\\n")) {
-                                completeIsolatedRunner("\\n" + runStatus.substring(3),
+                            String runStatus = result.getString(RunnerService.EXTRA_RESULT, "ERROR\nRunner returned no status.");
+                            if (runStatus.startsWith("OK\n")) {
+                                completeIsolatedRunner("\n" + runStatus.substring(3),
                                         "Compiled and executed in isolated ARMv7 process");
                             } else {
-                                completeIsolatedRunner("Native execution failed\\n\\n" + runStatus,
+                                completeIsolatedRunner("Native execution failed\n\n" + runStatus,
                                         "Program execution failed");
                             }
                         }
@@ -719,7 +719,7 @@ public class MainActivity extends Activity {
             }
             runnerTimeout = () -> cancelIsolatedRunner("The isolated runner did not start in time.");
             runnerHandler.postDelayed(runnerTimeout, 15000);
-            OutputActivity.update("Program started. Type input below whenever the program asks for it.\\n",
+            OutputActivity.update("Program started. Type input below whenever the program asks for it.\n",
                     "Running • waiting for program input (5 minute safety timeout)");
         });
     }
@@ -727,17 +727,17 @@ public class MainActivity extends Activity {
     private void sendProgramInput(String line) {
         Messenger messenger = runnerMessenger;
         if (runnerFinished || messenger == null) {
-            OutputActivity.append("\\n[No program is currently waiting for input]\\n");
+            OutputActivity.append("\n[No program is currently waiting for input]\n");
             return;
         }
         Message message = Message.obtain(null, RunnerService.MSG_INPUT);
         Bundle data = new Bundle();
-        data.putString(RunnerService.EXTRA_INPUT_LINE, line + "\\n");
+        data.putString(RunnerService.EXTRA_INPUT_LINE, line + "\n");
         message.setData(data);
         try {
             messenger.send(message);
         } catch (RemoteException error) {
-            OutputActivity.append("\\n[Could not send input: " + error.getMessage() + "]\\n");
+            OutputActivity.append("\n[Could not send input: " + error.getMessage() + "]\n");
         }
     }
 
