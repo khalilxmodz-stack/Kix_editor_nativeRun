@@ -14,8 +14,6 @@ import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
-import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.atomic.AtomicReference;
 
 public class RunnerService extends Service {
     public static final int MSG_RUN=1, MSG_CANCEL=2, MSG_RESULT=3, MSG_INPUT=4, MSG_OUTPUT=5;
@@ -49,17 +47,12 @@ public class RunnerService extends Service {
     });
 
     private void runProgram(String library,String stdin,String output,Messenger reply) {
-        final CountDownLatch ready=new CountDownLatch(2);
-        final AtomicReference<Throwable> pipeError=new AtomicReference<>();
         Thread inputOpen=new Thread(() -> {
             try { inputWriter=new FileOutputStream(stdin); }
-            catch(Throwable e){pipeError.compareAndSet(null,e);}
-            finally {ready.countDown();}
+            catch(IOException ignored) {}
         },"KIX-stdin-pipe");
         Thread outputRead=new Thread(() -> {
-            boolean opened=false;
             try(InputStream stream=new FileInputStream(output)){
-                opened=true; ready.countDown();
                 byte[] bytes=new byte[2048]; int count;
                 while((count=stream.read(bytes))!=-1){
                     if(reply!=null){
@@ -68,13 +61,14 @@ public class RunnerService extends Service {
                         try{reply.send(update);}catch(RemoteException ignored){}
                     }
                 }
-            }catch(Throwable e){pipeError.compareAndSet(null,e); if(!opened)ready.countDown();}
+            }catch(IOException ignored){}
         },"KIX-stdout-pipe");
-        inputOpen.start(); outputRead.start();
+        inputOpen.start();
+        outputRead.start();
+
         String result;
         try{
-            ready.await();
-            if(pipeError.get()!=null)throw new IOException("Cannot open interactive stdin/stdout pipes",pipeError.get());
+            // nativeRun opens the FIFO ends; the Java stream threads rendezvous with it.
             result=nativeRun(library,stdin,output);
         }catch(Throwable e){
             result="ERROR\\nRunner error: "+e.getClass().getSimpleName()+": "+String.valueOf(e.getMessage());
