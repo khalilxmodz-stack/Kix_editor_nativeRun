@@ -94,7 +94,7 @@ jobs:
           grep -F 'setInputAction' app/src/main/java/dev/kix/editor/MainActivity.java
           grep -F 'MSG_INPUT' app/src/main/java/dev/kix/editor/RunnerService.java
           grep -F 'MSG_OUTPUT' app/src/main/java/dev/kix/editor/RunnerService.java
-          grep -F 'Type input for the running program' app/src/main/java/dev/kix/editor/OutputActivity.java
+          grep -F 'input.setImeOptions' app/src/main/java/dev/kix/editor/OutputActivity.java
           grep -F 'setvbuf(stdout, nullptr, _IONBF, 0)' app/src/main/cpp/kix_jni.cpp
 
       - name: Upload ARMv7 binaries, LLVM toolchain, and APK
