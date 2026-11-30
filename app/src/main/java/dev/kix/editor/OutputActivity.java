@@ -75,7 +75,7 @@ public class OutputActivity extends Activity {
     private void sendInput(){
         String line=input.getText().toString(); InputAction action=inputAction;
         if(action==null){Toast.makeText(this,"Program is not accepting input",Toast.LENGTH_SHORT).show();return;}
-        append("> "+line+"\\n"); action.send(line); input.setText(""); input.requestFocus();
+        append("> "+line+"\n"); action.send(line); input.setText(""); input.requestFocus();
     }
     public static void setInputAction(InputAction action){inputAction=action;OutputActivity s=active;if(s!=null)s.runOnUiThread(s::updateInputState);}
     private void updateInputState(){if(input==null||send==null)return;boolean enabled=inputAction!=null;input.setEnabled(enabled);send.setEnabled(enabled);input.setHint(enabled?"Type input for the running program…":"Program input unavailable");}
