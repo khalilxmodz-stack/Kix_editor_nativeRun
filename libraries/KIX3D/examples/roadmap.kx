@@ -1,0 +1,8 @@
+// KIX3D example placeholder.
+// A runnable 3D demo will be added once math and display primitives are implemented and verified.
+extern fn puts(str text) -> i32;
+
+fn main() -> i32 {
+    puts("KIX3D: math foundation is under development.");
+    return 0;
+}
