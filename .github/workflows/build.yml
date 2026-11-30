@@ -70,7 +70,7 @@ jobs:
           grep -F 'RunnerService' app/src/main/AndroidManifest.xml
           grep -F 'android:process=":runner"' app/src/main/AndroidManifest.xml
           grep -F 'setFocusable(false)' app/src/main/java/dev/kix/editor/MainActivity.java
-          grep -F 'RUNNER_TIMEOUT_MS = 10000' app/src/main/java/dev/kix/editor/MainActivity.java
+          grep -F 'RUNNER_TIMEOUT_MS = 300000' app/src/main/java/dev/kix/editor/MainActivity.java
           grep -F 'SplashActivity' app/src/main/AndroidManifest.xml
           grep -F 'android:name=".SplashActivity"' app/src/main/AndroidManifest.xml
           grep -F 'collectEditorSymbols' app/src/main/java/dev/kix/editor/MainActivity.java
