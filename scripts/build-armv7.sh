@@ -55,6 +55,64 @@ else:
     print("KIX v0.50.3 emitter already handles overflow intrinsic declarations; no compatibility patch needed.")
 PY
 
+# Keep the embedded compiler's release checks aligned with v0.50.3.
+# v0.50.3 adds supported function-pointer fields in structs and already ships
+# a positive compile-and-run regression for that feature. The v0.41 negative
+# test predates the feature, so remove only that obsolete rejection check and
+# run the v0.50.3 release suite as part of the host gate.
+python3 - "$COMPILER_DIR" <<'PY'
+from pathlib import Path
+import sys
+
+root = Path(sys.argv[1])
+
+test_path = root / "test.sh"
+test_source = test_path.read_text()
+release_invocation = "sh tests/v0503_release.sh"
+if release_invocation not in test_source:
+    anchor = "sh tests/v050_release.sh\n"
+    if test_source.count(anchor) != 1:
+        raise SystemExit("Cannot safely locate the v0.50 release gate in test.sh")
+    test_source = test_source.replace(
+        anchor,
+        anchor
+        + "\n# v0.50.3 release gate: function-pointer fields, global aggregates, traits, defer/try, and tools.\n"
+        + release_invocation
+        + "\n",
+        1,
+    )
+    test_path.write_text(test_source)
+
+regression_path = root / "tests/v041_regressions.sh"
+regression_source = regression_path.read_text()
+start_marker = """cat > "$TMP/struct_fp.kx" <<'KX'
+struct Callbacks { fn(i32)->i32 cb; }
+fn main() -> i32 { return 0; }
+KX
+"""
+end_marker = """grep -q 'function-pointer fields in structs are not supported' "$TMP/out" || fail 'struct field diagnostic unclear'
+"""
+if start_marker in regression_source:
+    if regression_source.count(start_marker) != 1:
+        raise SystemExit("Ambiguous legacy function-pointer regression block")
+    start = regression_source.index(start_marker)
+    end = regression_source.find(end_marker, start)
+    if end < 0:
+        raise SystemExit("Could not find the end of the legacy function-pointer regression")
+    end += len(end_marker)
+    regression_source = (
+        regression_source[:start]
+        + "# Struct function-pointer fields are now supported in v0.50.3; the positive\n"
+        + "# compile-and-run regression is covered by tests/v0503_release.sh.\n"
+        + regression_source[end:]
+    )
+    regression_path.write_text(regression_source)
+elif "Struct function-pointer fields are now supported in v0.50.3" not in regression_source:
+    raise SystemExit("Legacy function-pointer regression changed unexpectedly; refusing to patch")
+
+print("Updated embedded KIX v0.50.3 release-test compatibility checks.")
+PY
+
 cd "$COMPILER_DIR"
 echo "== Build the KIX compiler for the Linux runner =="
 sh build.sh
