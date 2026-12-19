@@ -10,6 +10,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.view.Gravity;
 import android.widget.FrameLayout;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.TextView;
@@ -28,73 +29,66 @@ public class SplashActivity extends Activity {
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
-        getWindow().setStatusBarColor(Color.rgb(8, 10, 15));
-        getWindow().setNavigationBarColor(Color.rgb(8, 10, 15));
+        getWindow().setStatusBarColor(Color.rgb(7, 13, 25));
+        getWindow().setNavigationBarColor(Color.rgb(7, 13, 25));
         getWindow().getDecorView().setSystemUiVisibility(0);
 
         FrameLayout root = new FrameLayout(this);
-        root.setBackgroundColor(Color.rgb(8, 10, 15));
+        root.setBackgroundColor(Color.rgb(7, 13, 25));
         LinearLayout content = new LinearLayout(this);
         content.setOrientation(LinearLayout.VERTICAL);
         content.setGravity(Gravity.CENTER_HORIZONTAL);
         content.setPadding(dp(28), 0, dp(28), 0);
-        FrameLayout.LayoutParams cp = new FrameLayout.LayoutParams(-1, -2, Gravity.CENTER);
-        root.addView(content, cp);
+        root.addView(content, new FrameLayout.LayoutParams(-1, -2, Gravity.CENTER));
 
-        FrameLayout mark = new FrameLayout(this);
-        LinearLayout.LayoutParams mp = new LinearLayout.LayoutParams(dp(210), dp(210));
-        mp.bottomMargin = dp(28);
-        content.addView(mark, mp);
-        TextView diamond = new TextView(this);
-        GradientDrawable tile = new GradientDrawable();
-        tile.setColor(Color.rgb(255, 190, 0));
-        tile.setCornerRadius(dp(27));
-        diamond.setBackground(tile);
-        diamond.setRotation(45f);
-        FrameLayout.LayoutParams dp = new FrameLayout.LayoutParams(dp(145), dp(145), Gravity.CENTER);
-        mark.addView(diamond, dp);
+        FrameLayout logoFrame = new FrameLayout(this);
+        GradientDrawable logoBorder = new GradientDrawable();
+        logoBorder.setColor(Color.rgb(13, 28, 49));
+        logoBorder.setCornerRadius(dp(28));
+        logoBorder.setStroke(dp(2), Color.rgb(60, 139, 238));
+        logoFrame.setBackground(logoBorder);
+        logoFrame.setPadding(dp(12), dp(12), dp(12), dp(12));
+        LinearLayout.LayoutParams logoParams = new LinearLayout.LayoutParams(dp(160), dp(160));
+        logoParams.bottomMargin = dp(25);
+        content.addView(logoFrame, logoParams);
 
-        TextView logo = new TextView(this);
-        logo.setText("Kix");
-        logo.setTextColor(Color.WHITE);
-        logo.setTextSize(58);
-        logo.setTypeface(Typeface.create("sans-serif-black", Typeface.BOLD));
-        logo.setShadowLayer(dp(8), dp(2), dp(5), 0x99000000);
-        logo.setGravity(Gravity.CENTER);
-        mark.addView(logo, new FrameLayout.LayoutParams(-1, -1));
+        ImageView logo = new ImageView(this);
+        logo.setImageResource(R.drawable.kix_app_icon);
+        logo.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        logo.setContentDescription("KIX language logo");
+        logoFrame.addView(logo, new FrameLayout.LayoutParams(-1, -1, Gravity.CENTER));
 
         TextView title = new TextView(this);
         title.setText("KIX EDITOR");
         title.setTextColor(Color.WHITE);
-        title.setTextSize(21);
-        title.setLetterSpacing(.16f);
+        title.setTextSize(22);
+        title.setLetterSpacing(.15f);
         title.setTypeface(Typeface.DEFAULT_BOLD);
         content.addView(title);
 
         TextView subtitle = new TextView(this);
-        subtitle.setText("Native development. Built for KIX.");
-        subtitle.setTextColor(Color.rgb(145, 157, 176));
+        subtitle.setText("KIX Compiler 0.50.3  •  Native Android IDE");
+        subtitle.setTextColor(Color.rgb(151, 174, 204));
         subtitle.setTextSize(13);
-        LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(-2, -2);
-        sp.topMargin = dp(9);
-        sp.bottomMargin = dp(34);
-        content.addView(subtitle, sp);
+        LinearLayout.LayoutParams subtitleParams = new LinearLayout.LayoutParams(-2, -2);
+        subtitleParams.topMargin = dp(9);
+        subtitleParams.bottomMargin = dp(32);
+        content.addView(subtitle, subtitleParams);
 
         ProgressBar progress = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
         progress.setIndeterminate(true);
-        progress.setProgressTintList(android.content.res.ColorStateList.valueOf(Color.rgb(255, 190, 0)));
-        progress.setIndeterminateTintList(android.content.res.ColorStateList.valueOf(Color.rgb(255, 190, 0)));
-        LinearLayout.LayoutParams pp = new LinearLayout.LayoutParams(dp(170), dp(3));
-        content.addView(progress, pp);
+        progress.setProgressTintList(android.content.res.ColorStateList.valueOf(Color.rgb(64, 145, 245)));
+        progress.setIndeterminateTintList(android.content.res.ColorStateList.valueOf(Color.rgb(64, 145, 245)));
+        content.addView(progress, new LinearLayout.LayoutParams(dp(170), dp(3)));
 
         TextView loading = new TextView(this);
         loading.setText("Preparing workspace");
-        loading.setTextColor(Color.rgb(116, 129, 148));
+        loading.setTextColor(Color.rgb(116, 139, 169));
         loading.setTextSize(11);
         loading.setGravity(Gravity.CENTER);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
-        lp.topMargin = dp(14);
-        content.addView(loading, lp);
+        LinearLayout.LayoutParams loadingParams = new LinearLayout.LayoutParams(-2, -2);
+        loadingParams.topMargin = dp(14);
+        content.addView(loading, loadingParams);
 
         setContentView(root);
         handler.postDelayed(launchEditor, 1050);

@@ -124,10 +124,35 @@ public class BasicKixActivity extends Activity {
         TextView title = label("basicKIX",25,Color.WHITE); title.setTypeface(Typeface.DEFAULT_BOLD); root.addView(title);
         TextView subtitle = label("KIX language quick reference • search words and built-ins",12,Color.rgb(155,169,188));
         LinearLayout.LayoutParams subp = new LinearLayout.LayoutParams(-1,-2); subp.topMargin=dp(4); subp.bottomMargin=dp(12); root.addView(subtitle,subp);
+
+        LinearLayout quickGuide = new LinearLayout(this);
+        quickGuide.setOrientation(LinearLayout.VERTICAL);
+        quickGuide.setPadding(dp(13), dp(11), dp(13), dp(11));
+        GradientDrawable guideBackground = new GradientDrawable();
+        guideBackground.setColor(Color.rgb(14, 31, 54));
+        guideBackground.setCornerRadius(dp(12));
+        guideBackground.setStroke(dp(1), Color.rgb(53, 119, 198));
+        quickGuide.setBackground(guideBackground);
+
+        TextView release = label("KIX COMPILER 0.50.3  •  ANDROID ARMv7",11,Color.rgb(117,181,255));
+        release.setTypeface(Typeface.DEFAULT_BOLD);
+        quickGuide.addView(release);
+
+        TextView steps = label("Quick start: write your code in the editor, tap Run, then enter input when the Output screen asks for it. Use Stop to cancel a running program. Source files use the .kx extension.",12,Color.rgb(207,220,238));
+        steps.setPadding(0,dp(6),0,dp(8));
+        quickGuide.addView(steps);
+
+        TextView example = label("extern fn puts(str text) -> i32;\n\nfn main() -> i32 {\n    puts(\"Hello, KIX!\");\n    return 0;\n}",12,Color.rgb(161,205,255));
+        example.setTypeface(Typeface.MONOSPACE);
+        quickGuide.addView(example);
+        LinearLayout.LayoutParams guideParams = new LinearLayout.LayoutParams(-1,-2);
+        guideParams.bottomMargin = dp(10);
+        root.addView(quickGuide,guideParams);
+
         search = new EditText(this); search.setSingleLine(true); search.setTextSize(15); search.setHint("Search: if, i32, ptr, puts...");
         search.setHintTextColor(Color.GRAY); search.setTextColor(Color.WHITE); search.setPadding(dp(13),0,dp(13),0);
         GradientDrawable inputBg = new GradientDrawable(); inputBg.setColor(Color.rgb(25,33,47)); inputBg.setCornerRadius(dp(12));
-        inputBg.setStroke(dp(1),Color.rgb(55,72,95)); search.setBackground(inputBg);
+        inputBg.setStroke(dp(1),Color.rgb(54,125,207)); search.setBackground(inputBg);
         root.addView(search,new LinearLayout.LayoutParams(-1,dp(48)));
         ScrollView scroll = new ScrollView(this); LinearLayout.LayoutParams scp = new LinearLayout.LayoutParams(-1,0,1f); scp.topMargin=dp(10); root.addView(scroll,scp);
         list = new LinearLayout(this); list.setOrientation(LinearLayout.VERTICAL); scroll.addView(list);

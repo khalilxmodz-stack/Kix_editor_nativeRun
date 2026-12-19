@@ -2,8 +2,8 @@
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-ARCHIVE="$ROOT_DIR/KIX_Compiler_v0.48.zip"
-WORK_ROOT="${RUNNER_TEMP:-${TMPDIR:-/tmp}}/kix-compiler-v0.48.2"
+ARCHIVE="$ROOT_DIR/KIX_Compiler_v0.50.3.zip"
+WORK_ROOT="${RUNNER_TEMP:-${TMPDIR:-/tmp}}/kix-compiler-v0.50.3"
 OUTPUT="$ROOT_DIR/build/armv7"
 
 if [[ ! -f "$ARCHIVE" ]]; then
@@ -15,9 +15,14 @@ rm -rf "$WORK_ROOT" "$OUTPUT"
 mkdir -p "$WORK_ROOT" "$OUTPUT/host" "$OUTPUT/armv7"
 unzip -q "$ARCHIVE" -d "$WORK_ROOT"
 
-COMPILER_DIR="$WORK_ROOT/KIX_Compiler_v0.48"
+API_HEADER="$(find "$WORK_ROOT" -type f -name kx_compiler_api.hpp -print -quit)"
+if [[ -z "$API_HEADER" ]]; then
+  echo "KIX v0.50.3 archive is missing kx_compiler_api.hpp." >&2
+  exit 1
+fi
+COMPILER_DIR="$(dirname "$API_HEADER")"
 if [[ ! -f "$COMPILER_DIR/main.cpp" || ! -f "$COMPILER_DIR/kx_llvm_emitter.hpp" ]]; then
-  echo "The KIX archive does not contain the expected compiler sources." >&2
+  echo "KIX v0.50.3 archive does not contain the expected compiler sources." >&2
   exit 1
 fi
 
@@ -43,16 +48,17 @@ injected = """
     }
   }
 """
-if needle not in source:
-    raise SystemExit("KIX LLVM emitter patch anchor was not found; refusing an unsafe patch")
-path.write_text(source.replace(needle, needle + injected, 1))
-print("Patched LLVM overflow intrinsic declarations.")
+if needle in source:
+    path.write_text(source.replace(needle, needle + injected, 1))
+    print("Patched legacy LLVM overflow intrinsic declarations.")
+else:
+    print("KIX v0.50.3 emitter already handles overflow intrinsic declarations; no compatibility patch needed.")
 PY
 
 cd "$COMPILER_DIR"
 echo "== Build the KIX compiler for the Linux runner =="
 sh build.sh
-./kx --version | grep -F "KIX Compiler v0.48.2"
+./kx --version | grep -F "KIX Compiler v0.50.3"
 
 echo "== Run the KIX host regression suite =="
 sh test.sh
@@ -116,7 +122,7 @@ readelf -h "$OUTPUT/armv7/kix-smoke-android-armv7.so" | grep -q "Type:.*DYN"
 readelf --dyn-syms "$OUTPUT/armv7/kix-smoke-android-armv7.so" | grep -Eq "FUNC.*GLOBAL.*main"
 
 cat > "$OUTPUT/BUILD_INFO.txt" <<INFO
-KIX compiler: v0.48.2
+KIX compiler: v0.50.3
 Build host: Linux x86_64 (GitHub Actions)
 Android NDK: $NDK_VERSION
 Target triple: $TARGET

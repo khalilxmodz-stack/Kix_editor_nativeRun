@@ -86,7 +86,7 @@ public class MainActivity extends Activity {
     private final String sample =
         "extern fn puts(str text) -> i32;\n\n" +
         "fn main() -> i32 {\n" +
-        "    puts(\"Hello from KIX Editor on Android ARMv7!\");\n" +
+        "    puts(\"Hello from KIX Compiler 0.50.3 on Android ARMv7!\");\n" +
         "    return 0;\n" +
         "}\n";
 
@@ -102,10 +102,26 @@ public class MainActivity extends Activity {
         LinearLayout l = new LinearLayout(this); l.setOrientation(LinearLayout.HORIZONTAL);
         l.setGravity(Gravity.CENTER_VERTICAL); return l;
     }
+    private void styleActionButton(Button button, boolean primary) {
+        GradientDrawable surface = new GradientDrawable();
+        surface.setColor(primary ? Color.rgb(22, 103, 215) : Color.rgb(18, 43, 76));
+        surface.setCornerRadius(dp(11));
+        surface.setStroke(dp(1), primary ? Color.rgb(133, 190, 255) : Color.rgb(61, 133, 224));
+        button.setBackground(surface);
+        button.setTextColor(Color.WHITE);
+        button.setTypeface(Typeface.DEFAULT_BOLD);
+        button.setAllCaps(false);
+        button.setStateListAnimator(null);
+        if (android.os.Build.VERSION.SDK_INT >= 21) button.setElevation(dp(2));
+    }
+
     private Button button(String label, LinearLayout parent, Runnable action) {
-        Button b = new Button(this); b.setText(label); b.setAllCaps(false);
+        Button b = new Button(this);
+        b.setText(label);
+        styleActionButton(b, true);
         parent.addView(b, new LinearLayout.LayoutParams(-2, dp(46)));
-        b.setOnClickListener(v -> action.run()); return b;
+        b.setOnClickListener(v -> action.run());
+        return b;
     }
 
     @Override public void onCreate(Bundle state) {
@@ -120,6 +136,13 @@ public class MainActivity extends Activity {
         setContentView(root);
 
         LinearLayout top = row();
+        ImageView brandIcon = new ImageView(this);
+        brandIcon.setImageResource(R.drawable.kix_app_icon);
+        brandIcon.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        brandIcon.setContentDescription("KIX language logo");
+        LinearLayout.LayoutParams brandIconParams = new LinearLayout.LayoutParams(dp(36), dp(36));
+        brandIconParams.rightMargin = dp(9);
+        top.addView(brandIcon, brandIconParams);
         TextView brand = text("KIX", 24, Color.rgb(105,190,255));
         brand.setTypeface(Typeface.DEFAULT_BOLD); top.addView(brand);
         TextView sub = text("  EDITOR", 17, Color.WHITE);
@@ -129,7 +152,7 @@ public class MainActivity extends Activity {
         fileLabel = text("main.kx  •  Local project", 12, Color.LTGRAY);
         root.addView(fileLabel);
         LinearLayout actions = row();
-        runButton = compactButton("▶", actions, this::runKix);
+        runButton = compactButton("Run ▶", actions, this::runKix);
         compactButton("Save", actions, this::saveFile);
         compactButton("Open", actions, this::openFile);
         compactButton("Aa ⚙", actions, this::showEditorSettings);
@@ -160,7 +183,7 @@ public class MainActivity extends Activity {
         ep.topMargin = dp(8); ep.bottomMargin = dp(8);
         root.addView(editor, ep);
 
-        status = text("Ready • KIX v0.48.2 ARMv7 compiler", 11, Color.rgb(110,190,140));
+        status = text("Ready • KIX Compiler v0.50.3 • ARMv7", 11, Color.rgb(110,190,140));
         status.setPadding(0, dp(7), 0, dp(3)); root.addView(status);
 
         setupCompletionPopup();
@@ -197,7 +220,7 @@ public class MainActivity extends Activity {
     private void showAbout() {
         new AlertDialog.Builder(this)
                 .setTitle("About KIX Editor")
-                .setMessage("KIX Editor — Native development environment for the KIX language.\n\nMade by khalilxmodz™ / ai assistant")
+                .setMessage("KIX Editor — Native Android development environment for the KIX language.\nCompiler: KIX v0.50.3 (ARMv7 + JNI + LLVM).\n\nMade by khalilxmodz™ / ai assistant")
                 .setPositiveButton("Open GitHub repository", (dialog, which) -> {
                     try {
                         startActivity(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://github.com/khalilxmodz-stack/Kix_editor_nativeRun")));
@@ -233,10 +256,18 @@ public class MainActivity extends Activity {
     }
 
     private Button compactButton(String label, LinearLayout parent, Runnable action) {
-        Button b = new Button(this); b.setText(label); b.setAllCaps(false); b.setTextSize(11);
-        b.setMinWidth(0); b.setMinimumWidth(0); b.setPadding(dp(6),0,dp(6),0);
-        parent.addView(b,new LinearLayout.LayoutParams(-2,dp(34)));
-        b.setOnClickListener(v->action.run()); return b;
+        Button b = new Button(this);
+        b.setText(label);
+        b.setTextSize(11);
+        b.setMinWidth(0);
+        b.setMinimumWidth(0);
+        b.setPadding(dp(9), 0, dp(9), 0);
+        styleActionButton(b, label.startsWith("Run"));
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-2, dp(38));
+        params.setMargins(dp(3), dp(2), dp(3), dp(2));
+        parent.addView(b, params);
+        b.setOnClickListener(v -> action.run());
+        return b;
     }
     private void applyEditorTheme() {
         if(editor==null)return; int bg,fg,hint;

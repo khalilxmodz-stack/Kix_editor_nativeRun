@@ -1,8 +1,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <application android:extractNativeLibs="true"
         android:allowBackup="true"
-        android:icon="@drawable/kix_launcher"
-        android:roundIcon="@drawable/kix_launcher"
+        android:icon="@drawable/kix_app_icon"
+        android:roundIcon="@drawable/kix_app_icon"
         android:label="KIX Editor"
         android:theme="@android:style/Theme.Material.NoActionBar"
         android:usesCleartextTraffic="false">

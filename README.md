@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="logo.svg" width="112" alt="KIX logo" />
+  <img src="icon.png" width="112" alt="KIX application logo" />
 </p>
 
 <h1 align="center">KIX Editor</h1>
@@ -9,9 +9,13 @@
   <strong>ARMv7 · JNI · LLVM · Native execution</strong>
 </p>
 
+## Compiler release
+
+This application bundles **KIX Compiler v0.50.3** from `KIX_Compiler_v0.50.3.zip`. The same archive is used by the Linux compiler checks and by the Android JNI build; CMake discovers the public compiler API header from the extracted archive instead of referring to an older source directory.
+
 ## Editor experience
 
-- Branded KIX launcher icon and animated-style startup screen with a workspace loading indicator.
+- Uses the repository icon.png as the Android launcher icon and the logo in the splash screen and editor header.
 - Dark, Light, and Monokai editor themes with configurable font size.
 - Monospace source editor for `.kx` files.
 - Live syntax highlighting for KIX keywords, types, functions, strings, numbers, operators, and comments.
@@ -20,14 +24,15 @@
 - Automatic indentation: pressing Enter copies the leading spaces/tabs from the previous line, preserving the current indentation depth.
 - Long source lines remain on one line and scroll horizontally; the editor does not soft-wrap them.
 - Searchable `basicKIX` quick reference for the editor's language keywords, types, and built-in functions.
+- Blue rounded buttons with bordered surfaces, plus an in-app quick-start guide for the compiler and Run workflow.
 - About dialog linking to this GitHub repository and crediting `Made by khalilxmodz™ / ai assistant`.
 - Save and open `main.kx` in app-private storage.
 - Dedicated STDIN input field and output panel.
-- Run integration that invokes a native KIX compiler when installed at the app's private `files/bin/kx` path, captures compiler/runtime output, and applies execution time limits.
+- Run integration calls the bundled KIX v0.50.3 compiler through JNI, builds Android ARMv7 code, and captures program input/output in an isolated runner process.
 
 ## KIX compiler source
 
-The repository contains `KIX_Compiler_v0.48.zip`, which includes the KIX v0.48.2 C++17 compiler source, typed-IR frontend, LLVM IR emitter, examples, and regression tests.
+The repository contains `KIX_Compiler_v0.50.3.zip`, which includes the KIX v0.50.3 C++17 compiler source, typed-IR frontend, LLVM IR emitter, examples, and regression tests.
 
 ## Linux to Android ARMv7 cross-build
 
@@ -35,7 +40,7 @@ GitHub Actions builds the KIX compiler natively on Linux, then uses Android NDK 
 
 The workflow:
 
-1. Extracts and builds KIX v0.48.2 on the Linux runner.
+1. Extracts and builds KIX v0.50.3 on the Linux runner.
 2. Runs the compiler regression suite and a native KIX smoke test.
 3. Compiles KIX programs with LLVM verification for `armv7a-linux-androideabi23`.
 4. Links the generated objects against the Android NDK sysroot.
@@ -57,17 +62,17 @@ Outputs are written to `build/armv7/`.
 
 ## Android ARMv7 native Run (JNI + LLVM)
 
-The editor now includes a JNI bridge to the KIX v0.48.2 Compiler API and an ARMv7 Clang/LLVM toolchain packaged in the APK's native-library directory. This is required by Android 10+ execute-permission restrictions; compiler executables are not launched from writable app-data files.
+The editor now includes a JNI bridge to the KIX v0.50.3 Compiler API and an ARMv7 Clang/LLVM toolchain packaged in the APK's native-library directory. This is required by Android 10+ execute-permission restrictions; compiler executables are not launched from writable app-data files.
 
 When the user taps **Run**:
 
 1. The Java editor writes the current `.kx` source and STDIN into the app-private project directory.
-2. JNI calls the KIX `BuildManager` directly using the compiler headers extracted from the pinned `KIX_Compiler_v0.48.zip`.
+2. JNI calls the KIX `BuildManager` directly using the compiler headers extracted from the pinned `KIX_Compiler_v0.50.3.zip`.
 3. KIX builds typed IR and LLVM IR for `armv7a-linux-androideabi23`.
 4. The bundled Android Clang verifies the LLVM IR and links a JNI-loadable ARMv7 shared library against the Android NDK API 23 sysroot.
 5. The editor binds to `RunnerService` in the dedicated Android `:runner` process. That process loads the generated shared library, calls its KIX `main()` entry point, redirects its own STDIN/STDOUT/STDERR, and returns captured output and the exit code over Messenger IPC. A trap, `exit()`, or native crash therefore terminates only the runner process, not the editor.
 
-The first Run extracts Clang resource files and the NDK sysroot into app-private storage. Clang, LLD, and their shared dependencies remain in the installed APK native-library directory. The compiler and generated program do not require Termux to be installed. The runner is limited to 10 seconds per program. The Output screen has a Stop control; timeout or manual cancellation kills only the `:runner` process. The editor process does not redirect or modify its standard file descriptors. The APK currently targets `armeabi-v7a` and Android API 24 or newer; generated KIX programs target Android API 23.
+The first Run extracts Clang resource files and the NDK sysroot into app-private storage. Clang, LLD, and their shared dependencies remain in the installed APK native-library directory. The compiler and generated program do not require Termux to be installed. The runner is limited to 5 minutes per program; the Output screen includes a Stop control. The Output screen has a Stop control; timeout or manual cancellation kills only the `:runner` process. The editor process does not redirect or modify its standard file descriptors. The APK currently targets `armeabi-v7a` and Android API 24 or newer; generated KIX programs target Android API 23.
 
 ### Native components
 
@@ -95,7 +100,7 @@ GitHub Actions also builds the debug APK:
 gradle --no-daemon assembleDebug
 ```
 
-The APK is uploaded as part of the `KIX-Android-ARMv7-and-Editor` artifact.
+The APK is uploaded as part of the `KIX-Android-ARMv7-JNI-LLVM-v0.50.3` artifact.
 
 
 ## basicKIX language reference
