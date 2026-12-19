@@ -83,6 +83,15 @@ if release_invocation not in test_source:
     )
     test_path.write_text(test_source)
 
+# The isolated fast gate must include the v0.50.3 Python tooling regression.
+copy_line = 'cp "$ROOT"/tests/*.cpp "$ROOT"/tests/*.sh "$ROOT"/tests/*.kx "$WORK/tests/"'
+copy_with_python = 'cp "$ROOT"/tests/*.cpp "$ROOT"/tests/*.sh "$ROOT"/tests/*.kx "$ROOT"/tests/*.py "$WORK/tests/"'
+if test_source.count(copy_line) == 1:
+    test_source = test_source.replace(copy_line, copy_with_python, 1)
+elif copy_with_python not in test_source:
+    raise SystemExit("Cannot safely add Python tooling tests to isolated test.sh")
+test_path.write_text(test_source)
+
 regression_path = root / "tests/v041_regressions.sh"
 regression_source = regression_path.read_text()
 start_marker = """cat > "$TMP/struct_fp.kx" <<'KX'
